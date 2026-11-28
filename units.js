@@ -407,7 +407,7 @@ function pubUnitChipsHTML(ad) {
     const row = (uid, label) => `<div class="pub-unit-row"><span>${e(label)}</span><button type="button" class="pub-unit" data-pub-unit="${e(ad.id)}" data-pub-uid="${e(uid)}"><i class="fas fa-calendar-days"></i>Календарь</button></div>`;
     return `<div class="pub-units pub-units-col">
         <button type="button" class="pub-unit pub-unit-toggle" data-pub-toggle="${e(ad.id)}" aria-expanded="${open}"><i class="fas fa-calendar-days"></i>Управление календарём <i class="fas fa-chevron-${open ? 'up' : 'down'}"></i></button>
-        ${open ? `<div class="pub-unit-list">${row('', 'Вариант 1 · основной')}${ad.units.map((u, i) => row(u.id, 'Вариант ' + (i + 2) + ' · ' + u.name)).join('')}</div>` : ''}
+        ${open ? `<div class="pub-unit-list">${row('', ad.title)}${ad.units.map((u) => row(u.id, u.name)).join('')}</div>` : ''}
     </div>`;
 }
 
@@ -444,8 +444,10 @@ function pubUnitCalendar(adId, uid) {
     const u = uid ? (ad.units || []).find(x => x.id === uid) : null;
     if (uid && !u) return;
     const busy = new Set(u ? u.busy || [] : (ad.main ? ad.main.busy || [] : ad.busy || []));
-    const name = u ? 'Вариант ' + ((ad.units || []).indexOf(u) + 2) + ' · ' + u.name : (ad.units && ad.units.length ? 'Вариант 1 · основной' : ad.title);
-    openSheet('Занятые даты · ' + unitEsc(name), `
+    const name = u ? u.name : ad.title;
+    const photos = ((u ? u.photos : ad.photos) || []).filter(Boolean).slice(0, UNIT_PHOTOS_MAX);
+    openSheet(unitEsc(name), `
+        ${photos.length ? `<div class="unit-photos">${photos.map((src) => `<img src="${unitEsc(src)}" alt="">`).join('')}</div>` : ''}
         <p class="auth-note" style="margin:0 4px 10px">Нажмите первую и последнюю дату, например с 1 по 15. Период станет красным, затем нажмите «Эти даты заняты».</p>
         <div class="cal" id="pubCal"></div>
         <button type="button" class="act-write unit-save" id="pubCalSave"><i class="fas fa-check"></i><span>Сохранить</span></button>`, (el) => {
