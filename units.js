@@ -116,7 +116,7 @@ function unitsInit(editId) {
     }
     calBlock.insertAdjacentHTML('afterend', `
         <div class="form-block" id="fmUnits">
-            <div class="form-h">Другие номера и домики</div>
+            <div class="form-h">Ещё номера и домики по этому адресу</div>
             <div class="form-hint">Это объявление — вариант 1. Если по этому адресу есть ещё номера или домики, добавьте их: у каждого своё название, цена, фото и календарь. Всего до ${UNITS_MAX + 1} вариантов.</div>
             <div id="fmUnitList"></div>
             <button type="button" class="ghost-btn small" id="fmUnitAdd"><i class="fas fa-plus"></i> <span></span></button>
@@ -273,13 +273,15 @@ function unitsListing() {
     }
     owner.insertAdjacentHTML('beforebegin', `
         <section class="l-section" id="listingUnits">
-            <h2 class="l-h">Другие номера и домики <span class="unit-count">${unitsWord(ad.units.length + 1)} всего</span></h2>
+            <h2 class="l-h">Ещё у этого хозяина <span class="unit-count">${unitsWord(ad.units.length + 1)} по этому адресу</span></h2>
             <div class="unit-tabs" role="tablist">${ad.units.map((u, i) => `
                 <button type="button" class="unit-tab" role="tab" data-unit="${i}" aria-selected="false">
                     <b>${unitEsc(u.name)}</b><span>${unitEsc(unitPrice(ad, u))}</span>
                 </button>`).join('')}</div>
             <div class="unit-detail" id="unitDetail"><p class="unit-note">Нажмите на вариант, чтобы увидеть его фото.</p></div>
         </section>`);
+    // прежний блок «Ещё у этого хозяина» (его объявления по другим адресам) переименован, чтобы названия не совпадали
+    document.querySelectorAll('#listingScroll .l-h').forEach(h => { if (!h.closest('#listingUnits') && h.textContent.trim() === 'Ещё у этого хозяина') h.textContent = 'Другие объявления этого хозяина'; });
     const detail = document.getElementById('unitDetail'), note = detail.innerHTML;
     document.getElementById('listingUnits').onclick = (ev) => {
         const ph = ev.target.closest('[data-unit-open]');
@@ -378,13 +380,22 @@ startDm = function (ownerName, ad, prefill) {
     return _startDmUnits.call(this, ownerName, ad, prefill);
 };
 
-// ---------- «МОИ ПУБЛИКАЦИИ»: занятые даты по вариантам ----------
+// ---------- «МОИ ПУБЛИКАЦИИ»: управление календарём ----------
+// Под карточкой одна кнопка «Календарь». Если у объявления есть варианты, по нажатию раскрывается список
+// (Вариант 1 — основной, Вариант 2, 3…), у каждого своя кнопка «Календарь»; без вариантов кнопка сразу открывает календарь.
+const pubUnitsOpen = new Set();
 function pubUnitChipsHTML(ad) {
     const e = unitEsc;
     if (!ad || ad.mine === false) return '';
-    const chip = (uid, label) => `<button type="button" class="pub-unit" data-pub-unit="${e(ad.id)}" data-pub-uid="${e(uid)}"><i class="fas fa-calendar-days"></i>${e(label)}</button>`;
-    if (!Array.isArray(ad.units) || !ad.units.length) return `<div class="pub-units">${chip('', 'Занятые даты')}</div>`;
-    return `<div class="pub-units"><span class="pub-units-h">Занятые даты:</span>${chip('', 'Основной')}${ad.units.map(u => chip(u.id, u.name)).join('')}</div>`;
+    if (!Array.isArray(ad.units) || !ad.units.length) {
+        return `<div class="pub-units"><button type="button" class="pub-unit" data-pub-unit="${e(ad.id)}" data-pub-uid=""><i class="fas fa-calendar-days"></i>Календарь</button></div>`;
+    }
+    const open = pubUnitsOpen.has(String(ad.id));
+    const row = (uid, label) => `<div class="pub-unit-row"><span>${e(label)}</span><button type="button" class="pub-unit" data-pub-unit="${e(ad.id)}" data-pub-uid="${e(uid)}"><i class="fas fa-calendar-days"></i>Календарь</button></div>`;
+    return `<div class="pub-units pub-units-col">
+        <button type="button" class="pub-unit pub-unit-toggle" data-pub-toggle="${e(ad.id)}" aria-expanded="${open}"><i class="fas fa-calendar-days"></i>Управление календарём <i class="fas fa-chevron-${open ? 'up' : 'down'}"></i></button>
+        ${open ? `<div class="pub-unit-list">${row('', 'Вариант 1 · основной')}${ad.units.map((u, i) => row(u.id, 'Вариант ' + (i + 2) + ' · ' + u.name)).join('')}</div>` : ''}
+    </div>`;
 }
 
 function pubUnitCalendar(adId, uid) {
@@ -394,7 +405,7 @@ function pubUnitCalendar(adId, uid) {
     const u = uid ? (ad.units || []).find(x => x.id === uid) : null;
     if (uid && !u) return;
     const busy = new Set(u ? u.busy || [] : (ad.main ? ad.main.busy || [] : ad.busy || []));
-    const name = u ? u.name : (ad.units && ad.units.length ? 'Основной' : ad.title);
+    const name = u ? 'Вариант ' + ((ad.units || []).indexOf(u) + 2) + ' · ' + u.name : (ad.units && ad.units.length ? 'Вариант 1 · основной' : ad.title);
     openSheet('Занятые даты · ' + unitEsc(name), `
         <p class="auth-note" style="margin:0 4px 10px">Нажмите первую и последнюю дату, например с 1 по 15. Период станет красным, затем нажмите «Эти даты заняты».</p>
         <div class="cal" id="pubCal"></div>
@@ -413,6 +424,14 @@ function pubUnitCalendar(adId, uid) {
 }
 
 document.addEventListener('click', (ev) => {
+    const t = ev.target.closest && ev.target.closest('[data-pub-toggle]');
+    if (t) {
+        ev.stopPropagation();
+        const id = String(t.dataset.pubToggle);
+        if (pubUnitsOpen.has(id)) pubUnitsOpen.delete(id); else pubUnitsOpen.add(id);
+        if (typeof paintPubs === 'function') paintPubs();
+        return;
+    }
     const b = ev.target.closest && ev.target.closest('[data-pub-unit]');
     if (b) { ev.stopPropagation(); pubUnitCalendar(b.dataset.pubUnit, b.dataset.pubUid || ''); }
 }, true);
