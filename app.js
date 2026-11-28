@@ -800,7 +800,7 @@ function renderHousingMessage(ad) {
                         ${sl.n ? `<span class="ph-count"><i class="fas fa-camera"></i><span><b class="cur">1</b>/${sl.n}</span></span>` : ''}
                     </div>
                     <div class="ad-info">
-                        <div class="ad-row1"><div class="chat-ad-price">${escapeHtml(ad.price)}</div></div>
+                        <div class="ad-row1"><div class="chat-ad-price">${escapeHtml(ad.price)}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units">${unitsWord(ad.unitsCount)}</span>` : ''}</div></div>
                         <div class="chat-ad-title" data-ugc>${escapeHtml(ad.title)}</div>
                         <div class="chat-ad-location" data-ugc><i class="fas fa-map-marker-alt"></i><span>${escapeHtml(adTownOnly(ad.location))}</span></div>
                         ${adOwnerStripHTML(ad)}
@@ -978,7 +978,7 @@ function renderFeatured() {
     const hot = [...mine, ...top].slice(0, 7);
 
     // если подборка не изменилась, не перерисовываем: иначе при каждом «Назад» заново декодируются все фото
-    const sig = hot.map(a => [a.id, a.updated || '', a.edited || '', a.price, a.title, a.location, (a.image || '').length, a.rating || '', a.reviewCount || '', a.isUrgent ? 1 : 0, adIsVerified(a) ? 1 : 0, Array.isArray(a.coords) ? 1 : 0].join('~')).join('|');
+    const sig = hot.map(a => [a.id, a.updated || '', a.edited || '', a.price, a.unitsCount || 1, a.title, a.location, (a.image || '').length, a.rating || '', a.reviewCount || '', a.isUrgent ? 1 : 0, adIsVerified(a) ? 1 : 0, Array.isArray(a.coords) ? 1 : 0].join('~')).join('|');
     if (list.dataset.sig === sig && list.children.length) return;
     list.dataset.sig = sig;
     list.innerHTML = hot.map(ad => `
@@ -989,7 +989,7 @@ function renderFeatured() {
             </div>
             <div class="ad-card-body">
                 <div class="ad-card-price">${escapeHtml(ad.price)}${typeof ratingBadge === 'function' ? ratingBadge(ad) : ''}</div>
-                <div class="ad-card-title">${escapeHtml(ad.title)}</div>
+                <div class="ad-card-title">${escapeHtml(ad.title)}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units">${unitsWord(ad.unitsCount)}</span>` : ''}</div>
                 <div class="ad-card-loc"><i class="fas fa-map-marker-alt"></i><span>${escapeHtml(adTownOnly(ad.location))}</span></div>
             </div>
         </div>

@@ -2726,3 +2726,32 @@ html.on-home-top { background-color: var(--hero-top); }
 /* «Снято»: карточка ушла из ленты, видна только хозяину. Янтарный, чтобы не путать с «Активно» */
 .ad-status.old { background: #B26A00; color: #fff; }
 .pub-body .sv-meta .ad-status.old, .pub-body .ad-status.old { background: #B26A00; color: #fff; }
+
+/* «Обновить все» над списком объявлений хозяина */
+.pub-bulk { display: flex; flex-direction: column; gap: 6px; align-items: stretch; margin: 0 0 10px; }
+.pub-bulk button { width: 100%; justify-content: center; }
+.pub-bulk small { color: var(--muted, #6b7280); text-align: center; font-size: 12px; }
+
+/* варианты внутри карточки жилья (units.js) */
+#fmUnits .unit-row, .unit-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--glass); }
+.unit-row .unit-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.unit-row .unit-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-row .unit-main small { color: var(--text-muted); }
+.unit-row button { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--glass-border); background: transparent; color: var(--text); cursor: pointer; }
+.unit-form .field { display: block; margin-bottom: 10px; }
+.unit-form .form-h { margin: 14px 0 8px; }
+.unit-form .unit-save { width: 100%; margin-top: 16px; justify-content: center; }
+
+/* страница объявления: варианты */
+.l-h .unit-count { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-left: 6px; }
+.unit-note { margin: 0 0 10px; font-size: 13px; color: var(--text-muted); }
+.unit-pick { display: flex; flex-direction: column; gap: 8px; }
+.unit-card { display: flex; gap: 12px; align-items: stretch; text-align: left; width: 100%; padding: 10px; border-radius: 16px; border: 1.5px solid var(--glass-border); background: var(--glass); color: var(--text); cursor: pointer; font: inherit; }
+.unit-card.on { border-color: var(--accent, #E8643F); box-shadow: 0 0 0 3px rgba(232, 100, 63, .14); }
+.unit-card img { flex: none; width: 76px; height: 76px; border-radius: 12px; object-fit: cover; }
+.unit-card .unit-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.unit-card .unit-price { font-weight: 700; }
+.unit-card small { color: var(--text-muted); }
+.unit-card .unit-desc { margin-top: 2px; }
+/* ленты: «N вариантов» рядом с ценой */
+.ad-units { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--glass); border: 1px solid var(--glass-border); color: var(--text-muted); vertical-align: middle; }

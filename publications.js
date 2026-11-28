@@ -173,7 +173,27 @@ function pubAdsHTML() {
             actions: `<button type="button" class="rp-main" onclick="republishAd('${ad.id}', this)"><i class="fas fa-rotate-right"></i> Опубликовать снова</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
         });
     }).join('') : '';
-    return active + old;
+    // у хозяина нескольких объявлений: одна кнопка на все (снятые вернутся в ленту, остальные встанут наверх, если прошли сутки)
+    const total = mine.length + arch.length;
+    const bar = total >= 2 ? `<div class="pub-bulk"><button type="button" class="rp-main" id="pubRefreshAll" onclick="refreshAllAds(this)"><i class="fas fa-rotate-right"></i> Обновить все (${total})</button><small>Снятые вернутся в ленту на 7 дней, остальные встанут наверх</small></div>` : '';
+    return bar + active + old;
+}
+
+// «Обновить все»: одним нажатием продлить и поднять все свои объявления
+function refreshAllAds(btn) {
+    if (btn) btn.disabled = true;
+    fetch(`${SERVER_URL}/api/listings/mine/refresh`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
+        .then(r => r.json()).then(d => {
+            if (btn) btn.disabled = false;
+            if (d && d.ok) {
+                showToast(d.done
+                    ? (d.skipped ? `Обновлено: ${d.done}. Ещё ${d.skipped} обновлялись меньше суток назад` : `Обновлено объявлений: ${d.done}`)
+                    : 'Все объявления уже обновлялись сегодня. Повторить можно через сутки');
+                if (typeof fetchRemoteAds === 'function') fetchRemoteAds();
+                return;
+            }
+            showToast((d && d.message) || 'Не удалось обновить');
+        }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
 }
 
 // «Опубликовать снова»: карточка получает новые 7 дней в ленте и встаёт наверх
