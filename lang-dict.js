@@ -18,7 +18,7 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Общайся, размещай карточки, находи жильё, работу, друзей и развлечения => Chat, post cards, find housing, jobs, friends and fun
 Найти => Search
 Жильё => Housing
-Аренда и продажа у моря => Rent and sale by the sea
+Аренда жилья у моря => Housing rental by the sea
 Работа => Jobs
 Вакансии на курортах => Resort vacancies
 Поездки => Rides
@@ -588,7 +588,7 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Это объявление => This listing
 Вы хозяин? => Are you a host?
 В мои публикации => To my posts
-Сдаю или продаю => Renting or selling
+Посуточно или надолго => Daily or long-term
 Чаты по темам => Chats by topic
 Нижняя панель => Bottom bar
 проверенные => verified

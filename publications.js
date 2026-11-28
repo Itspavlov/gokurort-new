@@ -98,7 +98,7 @@ const PUB_ACT = {
     dviz: { ads: ['dviz', 'Разместить запрос'] }
 };
 const PUB_EMPTY = {
-    housing: { ads: ['fa-house', 'Объявлений пока нет', 'Сдаёте или продаёте жильё? Нажмите кнопку выше.'], req: ['fa-magnifying-glass-location', 'Запросов пока нет', 'Ищете жильё? Разместите запрос: хозяева сами предложат варианты.'] },
+    housing: { ads: ['fa-house', 'Объявлений пока нет', 'Сдаёте жильё посуточно или на длительный срок? Нажмите кнопку выше.'], req: ['fa-magnifying-glass-location', 'Запросов пока нет', 'Ищете жильё? Разместите запрос: хозяева сами предложат варианты.'] },
     work: { ads: ['fa-briefcase', 'Объявлений пока нет', 'Нужен сотрудник? Разместите вакансию кнопкой выше.'], req: ['fa-briefcase', 'Запросов пока нет', 'Ищете работу? Разместите запрос кнопкой выше.'] },
     trips: { ads: ['fa-car-side', 'Объявлений пока нет', 'Едете и есть свободные места? Разместите поездку кнопкой выше.'], req: ['fa-car-side', 'Запросов пока нет', 'Нужна поездка? Разместите запрос кнопкой выше.'] },
     services: { ads: ['fa-sailboat', 'Объявлений пока нет', 'Катаете на катере, водите экскурсии, возите на джипах? Добавьте объявление с фото: его увидят в разделе «Развлечения».'] },
@@ -139,19 +139,56 @@ function pubCardHTML(o) {
         <div class="sv-actions">${o.actions}</div></div>`;
 }
 
+// сколько ещё карточка в ленте: срок 7 дней, потом она уходит в «Снято»
+function pubLeft(ad) {
+    const d = ad && ad.expires ? ad.expires - Date.now() : 0;
+    if (d <= 0) return '';
+    if (d < 864e5) return 'меньше суток';
+    const n = Math.ceil(d / 864e5);
+    return n + ' ' + (n === 1 ? 'день' : n < 5 ? 'дня' : 'дней');
+}
+const pubArch = () => (typeof myArchived !== 'undefined' ? myArchived : []);
+
 function pubAdsHTML() {
     const e = escapeHtml, mine = myAdsAll();
     // «Скрыто» — объявление лежит только на этом устройстве и ещё не опубликовано для всех; «Активно» — его видят все
     const localIds = new Set(getMyAds().map(a => String(a.id)));
-    return mine.map(ad => {
+    const active = mine.map(ad => {
         const hid = localIds.has(String(ad.id));
+        const left = hid ? '' : pubLeft(ad);
         return pubCardHTML({
             img: ad.image, icon: 'fa-image', title: ad.title, price: ad.price,
             open: `openListing('${ad.id}')`,
-            meta: `<span class="ad-status ${hid ? 'off' : 'on'}">${hid ? 'Скрыто' : 'Активно'}</span>${ad.location ? `<span><i class="fas fa-location-dot"></i>${e(ad.location)}</span>` : ''}`,
-            actions: `<button type="button" onclick="openAdForm('${ad.id}')"><i class="fas fa-pen"></i> Изменить</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
+            meta: `<span class="ad-status ${hid ? 'off' : 'on'}">${hid ? 'Скрыто' : 'Активно'}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${ad.location ? `<span><i class="fas fa-location-dot"></i>${e(ad.location)}</span>` : ''}`,
+            actions: `${hid ? '' : `<button type="button" onclick="bumpListing('${ad.id}')"><i class="fas fa-arrow-up"></i> Поднять</button>`}<button type="button" onclick="openAdForm('${ad.id}')"><i class="fas fa-pen"></i> Изменить</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
         });
     }).join('');
+    // снятые с ленты хранятся 90 дней: их видит только хозяин
+    const arch = pubArch();
+    const old = arch.length ? `<div class="opt-sec" style="margin-top:12px">Снято с ленты</div>` + arch.map(ad => {
+        const days = ad.purgeAt ? Math.max(1, Math.ceil((ad.purgeAt - Date.now()) / 864e5)) : 0;
+        return pubCardHTML({
+            img: ad.image, icon: 'fa-image', title: ad.title, price: ad.price, cls: 'pub-arch',
+            meta: `<span class="ad-status old">Снято</span>${days ? `<span><i class="fas fa-box-archive"></i>Хранится ещё ${days} дн.</span>` : ''}`,
+            actions: `<button type="button" class="rp-main" onclick="republishAd('${ad.id}', this)"><i class="fas fa-rotate-right"></i> Опубликовать снова</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
+        });
+    }).join('') : '';
+    return active + old;
+}
+
+// «Опубликовать снова»: карточка получает новые 7 дней в ленте и встаёт наверх
+function republishAd(id, btn) {
+    if (btn) btn.disabled = true;
+    fetch(`${SERVER_URL}/api/listings/${encodeURIComponent(id)}/republish`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
+        .then(r => r.json()).then(d => {
+            if (d && d.ok) {
+                showToast('Объявление снова в ленте на 7 дней');
+                if (typeof fetchRemoteAds === 'function') fetchRemoteAds();
+                return;
+            }
+            if (btn) btn.disabled = false;
+            showToast(d && d.code === 'BUMP_WAIT' && d.wait && typeof svWait === 'function' ? `Опубликовать снова можно раз в сутки. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось опубликовать'));
+        }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
 }
 
 // запрос или объявление в Работе/Поездках/Жилье: та же карточка; кнопки обрабатывает onReqCardClick
@@ -205,7 +242,7 @@ function paintPubs() {
     let list = pubItems(sec, tab);
     let inner = '', shown = list.length;
     if (sec === 'housing' && tab === 'ads') {
-        shown = myAdsAll().length;
+        shown = myAdsAll().length + pubArch().length;
         if (shown) inner = `<div class="sv-list">${pubAdsHTML()}</div>`;
     } else if (sec === 'services') {
         inner = shown ? `<div class="sv-list">${list.map(s => serviceCardHTML(s, true)).join('')}</div>` : '';

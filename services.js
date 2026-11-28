@@ -616,11 +616,14 @@ openAdForm = function (editId) {
     const acc = typeof getAccount === 'function' ? getAccount() : null;
     if (!acc) return _openAdFormSv.apply(this, arguments);
     const mine = myAdsAll().filter(a => a.mine && isRemoteAdId(a.id));
-    if (!mine.length) return _openAdFormSv.apply(this, arguments);
+    const arch = typeof myArchived !== 'undefined' ? myArchived : [];
+    if (!mine.length && !arch.length) return _openAdFormSv.apply(this, arguments);
     const rows = mine.slice(0, 6).map(a => chooserRow(a.image || (a.photos && a.photos[0]) || '', a.title, a.price || '',
-        `<button type="button" class="rp-main" data-ad-bump="${escapeHtml(String(a.id))}">Поднять</button><button type="button" data-ad-edit="${escapeHtml(String(a.id))}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('');
+        `<button type="button" class="rp-main" data-ad-bump="${escapeHtml(String(a.id))}">Поднять</button><button type="button" data-ad-edit="${escapeHtml(String(a.id))}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('')
+        + arch.slice(0, 6).map(a => chooserRow(a.image || '', a.title, 'Снято с ленты',
+        `<button type="button" class="rp-main" data-ad-again="${escapeHtml(String(a.id))}">Опубликовать снова</button>`)).join('');
     openSheet('Сдать жильё', `
-        <p class="auth-note" style="margin:0 4px 12px">Вы уже публиковали жильё. Опубликуйте его заново — объявление встанет наверх, — или добавьте новое.</p>
+        <p class="auth-note" style="margin:0 4px 12px">Вы уже публиковали жильё. Поднимите его наверх ленты (раз в сутки), опубликуйте снятое снова или добавьте новое.</p>
         <div class="rp-list">${rows}</div>
         <button type="button" class="primary-btn wide-btn" data-ad-new><i class="fas fa-plus"></i> Добавить новое жильё</button>`);
 };
@@ -628,7 +631,7 @@ openAdForm = function (editId) {
 function bumpListing(id) {
     svApi('/api/listings/' + encodeURIComponent(id) + '/bump', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
         if (d && d.ok) { closeSheet(); showToast('Объявление поднято наверх'); if (typeof fetchRemoteAds === 'function') fetchRemoteAds(); return; }
-        showToast(d && d.code === 'BUMP_WAIT' && d.wait ? `Поднять можно раз в 6 часов. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось поднять'));
+        showToast(d && d.code === 'BUMP_WAIT' && d.wait ? `Поднять можно раз в сутки. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось поднять'));
     }).catch(() => showToast('Нет связи с сервером'));
 }
 
@@ -669,6 +672,7 @@ document.addEventListener('click', (ev) => {
         return;
     }
     const b = t.closest('[data-ad-bump]'); if (b) { bumpListing(b.dataset.adBump); return; }
+    const ag = t.closest('[data-ad-again]'); if (ag) { closeSheet(); republishAd(ag.dataset.adAgain); return; }
     const ed = t.closest('[data-ad-edit]'); if (ed) { closeSheet(); _openAdFormSv(ed.dataset.adEdit); return; }
     if (t.closest('[data-ad-new]')) { closeSheet(); _openAdFormSv(); }
 });

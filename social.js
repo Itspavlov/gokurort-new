@@ -1379,6 +1379,19 @@ function hideAdSkeleton(box) {
     return true;
 }
 
+// Снятые с ленты объявления хозяина (вкладка «Снято» в «Моих публикациях»). Остальным людям они не видны.
+let myArchived = [];
+async function fetchMyArchived() {
+    try {
+        if (typeof getToken !== 'function' || !getToken()) { if (myArchived.length) { myArchived = []; if (document.getElementById('pubBody') && typeof paintPubs === 'function') paintPubs(); } return; }
+        const res = await fetch(`${SERVER_URL}/api/listings/mine`, { headers: { Authorization: 'Bearer ' + getToken() } });
+        const data = await res.json();
+        if (!data || !data.ok) return;
+        myArchived = (data.listings || []).filter(l => l.status === 'archived').map(l => { l.mine = true; return l; });
+        if (document.getElementById('pubBody') && typeof paintPubs === 'function') paintPubs();
+    } catch (e) { /* нет связи: список снятых остаётся прежним */ }
+}
+
 async function fetchRemoteAds() {
     try {
         // тянем страницы, пока сервер говорит, что есть ещё: ничего не отрезается молча
@@ -1396,10 +1409,11 @@ async function fetchRemoteAds() {
         remoteAds = all.filter(l => !seen.has(l.id) && seen.add(l.id)).map(l => {
             const prev = old.get(l.id);
             // если полная версия уже загружена и не менялась — не теряем её
-            return normalizeRemoteAd(prev && !prev.partial && prev.updated === l.updated ? prev : l);
+            return normalizeRemoteAd(prev && !prev.partial && prev.updated === l.updated && prev.edited === l.edited ? prev : l);
         });
         remoteAdsReady = true;
         afterRemoteAdsChanged();
+        fetchMyArchived();
     } catch (e) {
         /* сервер недоступен — остаются демо и локальные объявления */
         remoteAdsReady = true;
@@ -1422,6 +1436,7 @@ function onListingChanged(d) {
     if (!id || typeof id !== 'string') { clearTimeout(onSocialEvent._t); onSocialEvent._t = setTimeout(fetchRemoteAds, 400); return; }
     if (d.removed) {
         remoteAds = remoteAds.filter(a => a.id !== id);
+        myArchived = myArchived.filter(a => a.id !== id);
         document.querySelectorAll(`.chat-message-ad[data-ad-id="${CSS.escape(id)}"]`).forEach(n => n.remove());
         afterRemoteAdsChanged();
         return;
@@ -1430,14 +1445,15 @@ function onListingChanged(d) {
     adChangeTimers[id] = setTimeout(async () => {
         try {
             const res = await fetch(`${SERVER_URL}/api/listings/${encodeURIComponent(id)}?lite=1`);
-            if (res.status === 404) { remoteAds = remoteAds.filter(a => a.id !== id); afterRemoteAdsChanged(); return; }
+            if (res.status === 404) { remoteAds = remoteAds.filter(a => a.id !== id); afterRemoteAdsChanged(); fetchMyArchived(); return; }
             const data = await res.json();
             if (!data || !data.ok) throw new Error('bad');
             const ad = normalizeRemoteAd(data.listing);
+            myArchived = myArchived.filter(a => a.id !== id);          // вернули в ленту — из «Снято» уходит
             const i = remoteAds.findIndex(a => a.id === id);
             if (i >= 0) {
                 // полная версия остаётся, если объявление не менялось
-                if (!remoteAds[i].partial && remoteAds[i].updated === ad.updated) return;
+                if (!remoteAds[i].partial && remoteAds[i].updated === ad.updated && remoteAds[i].edited === ad.edited) return;
                 remoteAds[i] = ad;
             } else remoteAds.unshift(ad);
             afterRemoteAdsChanged();
@@ -1596,6 +1612,7 @@ async function deleteRemoteAd(id) {
         const data = await res.json().catch(() => null);
         if (!res.ok || !data || !data.ok) { showToast((data && data.message) || 'Не удалось удалить'); return; }
         remoteAds = remoteAds.filter(a => a.id !== id);
+        myArchived = myArchived.filter(a => a.id !== id);
         refreshHousingAds();
         renderProfile();
         renderFeatured();

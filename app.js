@@ -978,7 +978,7 @@ function renderFeatured() {
     const hot = [...mine, ...top].slice(0, 7);
 
     // если подборка не изменилась, не перерисовываем: иначе при каждом «Назад» заново декодируются все фото
-    const sig = hot.map(a => [a.id, a.updated || '', a.price, a.title, a.location, (a.image || '').length, a.rating || '', a.reviewCount || '', a.isUrgent ? 1 : 0, adIsVerified(a) ? 1 : 0, Array.isArray(a.coords) ? 1 : 0].join('~')).join('|');
+    const sig = hot.map(a => [a.id, a.updated || '', a.edited || '', a.price, a.title, a.location, (a.image || '').length, a.rating || '', a.reviewCount || '', a.isUrgent ? 1 : 0, adIsVerified(a) ? 1 : 0, Array.isArray(a.coords) ? 1 : 0].join('~')).join('|');
     if (list.dataset.sig === sig && list.children.length) return;
     list.dataset.sig = sig;
     list.innerHTML = hot.map(ad => `

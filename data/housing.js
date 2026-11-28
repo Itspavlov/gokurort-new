@@ -145,43 +145,6 @@ const HOUSING_ADS = [
         busy: _busy([[1, 4], [8, 2], [16, 7]])
     },
     {
-        id: 4,
-        type: 'sale',
-        category: 'house',
-        title: 'Продам дом 120 м²',
-        price: '5 500 000 ₽',
-        priceNum: 5500000,
-        location: 'ул. Центральная, 3',
-        image: 'images/house4.webp',
-        photos: ['images/house4.webp', 'images/house5.jpg', 'images/house6.jpg'],
-        date: '2 дня назад',
-        time: '12:30',
-        views: 89,
-        isVerified: true,
-        isUrgent: false,
-        description: 'Дом с участком 6 соток. Все коммуникации. Ровный участок, фруктовые деревья, летняя кухня. Рядом школа и магазины.',
-        owner: {
-            id: 'o4', name: 'Анна', phone: '+79000000004', color: '#7C5CFF',
-            since: 2020, rating: 5.0, reviews: 4, response: 'отвечает в течение дня',
-            about: 'Продаю дом семьи. Все документы готовы, покажу в удобное для вас время.'
-        },
-        facts: [
-            { i: 'fa-ruler-combined', t: '120 м²' },
-            { i: 'fa-tree', t: 'Участок 6 соток' },
-            { i: 'fa-bed', t: '4 комнаты' }
-        ],
-        amenities: ['Газ', 'Вода', 'Электричество', 'Канализация', 'Парковка'],
-        terms: [
-            { i: 'fa-file-signature', l: 'Документы', v: 'Собственность, обременений нет' },
-            { i: 'fa-handshake', l: 'Торг', v: 'Возможен при осмотре' },
-            { i: 'fa-calendar-check', l: 'Показ', v: 'В любой день, по звонку' }
-        ],
-        rules: [],
-        coords: _near(0.0080, 0.0100),
-        beach: _BEACH,
-        busy: []
-    },
-    {
         id: 5,
         type: 'rent',
         category: 'apartment',

@@ -13,9 +13,28 @@
             var u = new URL(location.href), k = u.searchParams.get('dev');
             if (k === KEY) { localStorage.setItem('yy-dev', KEY); u.searchParams.delete('dev'); history.replaceState(null, '', u.pathname + u.search + u.hash); return; }
             if (localStorage.getItem('yy-dev') === KEY) return;
+            // ГОСТЕВЫЕ ССЫЛКИ: yugiyugi.ru/?guest=КОД открывается один раз на устройстве, на указанное число минут, потом закрывается.
+            // Новый гость: допиши код в GUESTS (код: минуты), выложи. Это лёгкая защита (ссылка привязана к браузеру гостя), не строгий одноразовый вход.
+            var GUESTS = { 'arh-3f9f8561b310': 30 }, g = u.searchParams.get('guest'), now = Date.now(), msg = '';
+            if (g && GUESTS[g]) {
+                var st = localStorage.getItem('yy-g-' + g);
+                if (!st) { st = String(now); localStorage.setItem('yy-g-' + g, st); }
+                u.searchParams.delete('guest'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+                var left = +st + GUESTS[g] * 60000 - now;
+                if (left > 0) { localStorage.setItem('yy-guest', g); setTimeout(function () { location.replace(location.pathname); }, left + 500); return; }
+                msg = 'Эта ссылка была одноразовой и уже использована.';
+            } else {
+                var cur = localStorage.getItem('yy-guest'), s0 = cur && localStorage.getItem('yy-g-' + cur);
+                if (cur && GUESTS[cur] && s0) {
+                    var rest = +s0 + GUESTS[cur] * 60000 - now;
+                    if (rest > 0) { setTimeout(function () { location.replace(location.pathname); }, rest + 500); return; }
+                    msg = 'Время просмотра закончилось. Спасибо, что заглянули!';
+                }
+            }
+            window.__closedMsg = msg;
         } catch (e) {}
         document.open();
-        document.write('<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Юги Юги — скоро открытие</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FBF3E4;color:#3b2f22;font-family:-apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:24px;box-sizing:border-box"><div><img src="icons/icon-192.png" width="96" height="96" alt="" style="border-radius:22px"><h1 style="font-size:26px;margin:18px 0 8px">Юги Юги</h1><p style="font-size:17px;margin:0;opacity:.75">Скоро открытие. Мы готовим кое-что особенное.</p></div></body></html>');
+        document.write('<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Юги Юги — скоро открытие</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FBF3E4;color:#3b2f22;font-family:-apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:24px;box-sizing:border-box"><div><img src="icons/icon-192.png" width="96" height="96" alt="" style="border-radius:22px"><h1 style="font-size:26px;margin:18px 0 8px">Юги Юги</h1><p style="font-size:17px;margin:0;opacity:.75">'+(window.__closedMsg||'Скоро открытие. Мы готовим кое-что особенное.')+'</p></div></body></html>');
         document.close();
         try { window.stop(); } catch (e) {}
         throw new Error('closed');
@@ -158,7 +177,7 @@
                     <img class="group-photo" src="images/housing.jpg?v=4" alt="" onerror="this.style.display='none'">
                     <div class="group-icon"><i class="fas fa-home"></i></div>
                     <div class="group-title">Жильё</div>
-                    <div class="group-desc">Аренда и продажа у моря</div>
+                    <div class="group-desc">Аренда жилья у моря</div>
                 </div>
 
                 <div class="group-card gc-services" onclick="openDvizScreen('svc')">
