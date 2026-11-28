@@ -432,15 +432,47 @@ socketAsk = function (event, data, cb) {
     return _socketAskBk.call(this, event, data, cb);
 };
 
+// диалог, который сейчас открыт: из него берём объявление, о котором идёт речь
+let bkConv = null;
+const _openDmChatBk = openDmChat;
+openDmChat = function (conv) { bkConv = conv || null; return _openDmChatBk.apply(this, arguments); };
+
+// даты из текста сообщения («с 5 по 10 декабря», «с 28 ноября по 3 декабря», «на 5 декабря») — если сервер даты не приложил
+function bookingFromText(text) {
+    const t = String(text || '');
+    if (!/интересует/i.test(t)) return null;
+    const M = MONTHS_GEN.join('|');
+    let m = t.match(new RegExp(`с (\\d{1,2}) (${M}) по (\\d{1,2}) (${M})`)) || t.match(new RegExp(`с (\\d{1,2}) по (\\d{1,2}) (${M})`)) || t.match(new RegExp(`на (\\d{1,2}) (${M})`));
+    if (!m) return null;
+    let d1, m1, d2, m2;
+    if (m.length === 5) [d1, m1, d2, m2] = [m[1], m[2], m[3], m[4]];
+    else if (m.length === 4 && /^с/.test(m[0])) [d1, m1, d2, m2] = [m[1], m[3], m[2], m[3]];
+    else [d1, m1, d2, m2] = [m[1], m[2], m[1], m[2]];
+    const today = toISO(new Date()), y0 = new Date().getFullYear();
+    const mk = (d, mon, y) => y + '-' + p2(MONTHS_GEN.indexOf(mon) + 1) + '-' + p2(Number(d));
+    let y = y0, from = mk(d1, m1, y);
+    if (from < addDays(today, -1)) { y++; from = mk(d1, m1, y); }
+    let to = mk(d2, m2, y);
+    if (to < from) to = mk(d2, m2, y + 1);
+    const vm = t.match(/вариант «([^»]+)»/);
+    return { from, to, unitName: vm ? vm[1] : '' };
+}
+
 // у хозяина под таким сообщением кнопка «Проверить даты» → календарь этого варианта
 const _renderDmMessageBk = renderDmMessage;
 renderDmMessage = function (m) {
     const html = _renderDmMessageBk.apply(this, arguments);
-    if (!m || !m.booking) return html;
+    if (!m) return html;
     const me = getAccount();
     if (me && m.from && m.from.id === me.id) return html;
-    const b = m.booking, e = unitEsc;
-    const btn = `<button type="button" class="bk-check" data-bk-ad="${e(b.adId)}" data-bk-unit="${e(b.unit || '')}" data-bk-from="${e(b.from)}" data-bk-to="${e(b.to)}"><i class="fas fa-calendar-check"></i>Проверить даты</button>`;
+    let b = m.booking;
+    if (!b && bkConv && /^l_[a-f0-9]{16}$/.test(String(bkConv.adId || '')) && m.text) {
+        const t = bookingFromText(m.text);
+        if (t) b = { adId: bkConv.adId, from: t.from, to: t.to, unitName: t.unitName };
+    }
+    if (!b) return html;
+    const e = unitEsc;
+    const btn = `<button type="button" class="bk-check" data-bk-ad="${e(b.adId)}" data-bk-unit="${e(b.unit || '')}" data-bk-uname="${e(b.unitName || '')}" data-bk-from="${e(b.from)}" data-bk-to="${e(b.to)}"><i class="fas fa-calendar-check"></i>Проверить даты</button>`;
     return html.replace(/<\/div><\/div><\/div><\/div>$/, '</div>' + btn + '</div></div></div>');
 };
 
@@ -535,7 +567,9 @@ document.addEventListener('click', (ev) => {
         ev.stopPropagation();
         const id = bk.dataset.bkAd;
         if (!myAdsAll().some(a => String(a.id) === id)) { showToast('Это объявление снято с ленты или удалено. Опубликуйте его снова в «Моих публикациях»'); return; }
-        pubUnitCalendar(id, bk.dataset.bkUnit || '', { from: bk.dataset.bkFrom, to: bk.dataset.bkTo });
+        let uid = bk.dataset.bkUnit || '';
+        if (!uid && bk.dataset.bkUname) { const ad = myAdsAll().find(a => String(a.id) === id), u = ad && (ad.units || []).find(x => x.name === bk.dataset.bkUname); if (u) uid = u.id; }
+        pubUnitCalendar(id, uid, { from: bk.dataset.bkFrom, to: bk.dataset.bkTo });
         return;
     }
     const cf = ev.target.closest && ev.target.closest('[data-pub-confirm]');
