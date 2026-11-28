@@ -2829,3 +2829,11 @@ html.on-home-top { background-color: var(--hero-top); }
 .pub-ask .rp-main { flex: none; white-space: nowrap; }
 .pub-ask .rp-main { border: 0; border-radius: 12px; padding: 9px 13px; background: linear-gradient(135deg, #F7A23A, #F08A24); color: #20130a; font: 800 12.5px/1 var(--font); cursor: pointer; }
 .pub-ask .rp-main:disabled { opacity: .6; }
+
+/* Запрос дат в сообщении: кнопка у хозяина и строка в календаре */
+.bk-check { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 8px 13px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #F7A23A, #F08A24); color: #20130a; font: 800 12.5px/1 var(--font); cursor: pointer; }
+.bk-check i { font-size: 12px; }
+.bk-req { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; padding: 9px 12px; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-border); font-size: 13px; }
+.bk-ok, .bk-bad { padding: 3px 9px; border-radius: 999px; font: 800 11.5px/1.2 var(--font); color: #fff; }
+.bk-ok { background: #1E8E5A; }
+.bk-bad { background: #C8503A; }
