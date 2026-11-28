@@ -1,41 +1,123 @@
 // ============================================
 // ВАРИАНТЫ ВНУТРИ КАРТОЧКИ ЖИЛЬЯ
-// Один адрес — одна карточка. Если на участке несколько номеров или домиков, каждый добавляется вариантом
-// (до 10): своя цена, гости, фото и календарь занятости. В ленте остаётся одна карточка «от N ₽».
-// Файл надстраивает форму из profile.js, не переписывая её: добавляет блок «Номера и домики»,
-// а при сохранении подставляет цену, гостей и занятые даты карточки по вариантам.
+// Один адрес — одна карточка. Само объявление — первый вариант (своя цена, гости, фото, календарь).
+// Если по этому адресу есть ещё номера или домики, они добавляются как варианты 2…10: у каждого своё название,
+// описание, цена, гости, удобства, фото (до 8) и календарь занятости. В ленте остаётся одна карточка «от N ₽».
+// Файл надстраивает форму из profile.js и страницу из listing.js, не переписывая их.
+// Здесь же календарь занятости с выбором диапазона дат («с 1 по 15» → «Эти даты заняты»).
 // ============================================
-const UNITS_MAX = 10;
+const UNITS_MAX = 9;             // дополнительных вариантов (вместе с карточкой — 10)
 const UNIT_PHOTOS_MAX = 8;       // фото одного варианта
 const UNITS_PHOTOS_TOTAL = 30;   // и всего во всех вариантах карточки
 
 const unitEsc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s));
+const unitsWord = (n) => { const k = n % 100, d = n % 10; return n + ' ' + (k >= 11 && k <= 14 ? 'вариантов' : d === 1 ? 'вариант' : d >= 2 && d <= 4 ? 'варианта' : 'вариантов'); };
 const unitPerWord = () => (formState && formState.term === 'long' ? '/мес' : '/сут');
 
 function unitFromServer(u) {
     return {
         id: u.id || '', name: u.name || '', priceNum: Number(u.priceNum) || 0, guests: u.guests || '', rooms: u.rooms || '',
-        description: u.description || '', photos: [...(u.photos || [])], busy: new Set(u.busy || [])
+        description: u.description || '', amenities: [...(u.amenities || [])], photos: [...(u.photos || [])], busy: new Set(u.busy || [])
     };
 }
 
-// те же правила, что на сервере: карточка занята только тогда, когда заняты все варианты
-function unitsBusyAll(units) {
-    if (!units.length) return [];
-    return [...units[0].busy].filter(d => units.every(u => u.busy.has(d))).sort();
+// ---------- КАЛЕНДАРЬ ЗАНЯТОСТИ: выбор диапазона ----------
+// Нажмите первую и последнюю дату (с 1 по 15): период подсветится красным, ниже кнопка «Эти даты заняты».
+// Если все выбранные даты уже заняты, кнопка называется «Освободить даты». opts: { busy: Set<ISO> (меняется на месте), onChange() }
+function busyRangeEditor(host, opts) {
+    const busy = opts.busy;
+    const today = toISO(new Date());
+    const view = new Date(); view.setDate(1); view.setHours(12, 0, 0, 0);
+    let sel = { start: null, end: null };
+    const lastDay = () => sel.end || sel.start;
+    const pickDays = () => { const out = []; if (!sel.start) return out; for (let d = sel.start; d <= lastDay(); d = addDays(d, 1)) if (d >= today) out.push(d); return out; };
+
+    function render() {
+        const y = view.getFullYear(), m = view.getMonth();
+        const lead = (new Date(y, m, 1, 12).getDay() + 6) % 7;
+        const days = new Date(y, m + 1, 0).getDate();
+        const now = new Date();
+        const canPrev = y > now.getFullYear() || (y === now.getFullYear() && m > now.getMonth());
+        let cells = '';
+        for (let i = 0; i < lead; i++) cells += '<span class="cal-empty"></span>';
+        for (let d = 1; d <= days; d++) {
+            const iso = y + '-' + p2(m + 1) + '-' + p2(d);
+            const past = iso < today;
+            let cls = 'cal-day';
+            if (past) cls += ' past'; else if (busy.has(iso)) cls += ' busy';
+            if (iso === today) cls += ' today';
+            if (sel.start && iso >= sel.start && iso <= lastDay()) cls += ' pick' + (iso === sel.start ? ' pick-start' : '') + (iso === lastDay() ? ' pick-end' : '');
+            cells += `<button type="button" class="${cls}" data-iso="${iso}" ${past ? 'disabled' : ''}>${d}</button>`;
+        }
+        const pd = pickDays();
+        let bar = '<div class="cal-act hint">Нажмите первую и последнюю дату, например с 1 по 15</div>';
+        if (sel.start) {
+            const free = pd.length && pd.every(d => busy.has(d));
+            const label = sel.end && sel.end !== sel.start ? fmtDay(sel.start) + ' — ' + fmtDay(sel.end) + ' · ' + pd.length + ' дн.' : fmtDay(sel.start);
+            bar = `<div class="cal-act"><span class="cal-act-label">${label}</span>
+                <button type="button" class="cal-act-btn ${free ? 'free' : 'busy'}" data-act="${free ? 'free' : 'busy'}" ${pd.length ? '' : 'disabled'}>${free ? 'Освободить даты' : (sel.end && sel.end !== sel.start ? 'Эти даты заняты' : 'Эта дата занята')}</button>
+                <button type="button" class="cal-act-x" data-act="clear" aria-label="Снять выбор"><i class="fas fa-xmark"></i></button></div>`;
+        }
+        host.classList.add('cal-edit');
+        host.innerHTML = `
+            <div class="cal-head">
+                <button type="button" class="cal-nav" data-nav="-1" ${canPrev ? '' : 'disabled'} aria-label="Предыдущий месяц"><i class="fas fa-chevron-left"></i></button>
+                <div class="cal-title">${MONTHS[m]} ${y}</div>
+                <button type="button" class="cal-nav" data-nav="1" aria-label="Следующий месяц"><i class="fas fa-chevron-right"></i></button>
+            </div>
+            <div class="cal-week"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+            <div class="cal-grid">${cells}</div>
+            ${bar}
+            <div class="cal-legend"><span><i class="lg lg-busy"></i>Занято</span><span><i class="lg lg-free"></i>Свободно</span></div>`;
+    }
+
+    host.onclick = (e) => {
+        const nav = e.target.closest('[data-nav]');
+        if (nav) { if (!nav.disabled) { view.setMonth(view.getMonth() + Number(nav.dataset.nav)); render(); } return; }
+        const act = e.target.closest('[data-act]');
+        if (act) {
+            if (act.dataset.act === 'clear') { sel = { start: null, end: null }; render(); return; }
+            const pd = pickDays();
+            pd.forEach(d => { if (act.dataset.act === 'busy') busy.add(d); else busy.delete(d); });
+            sel = { start: null, end: null }; render();
+            if (opts.onChange) opts.onChange();
+            return;
+        }
+        const btn = e.target.closest('.cal-day');
+        if (!btn || btn.disabled) return;
+        const iso = btn.dataset.iso;
+        if (!sel.start || sel.end) sel = { start: iso, end: null };
+        else if (iso < sel.start) sel = { start: iso, end: sel.start };
+        else sel.end = iso;
+        render();
+    };
+    render();
+    return { getSel: () => sel, clear: () => { sel = { start: null, end: null }; render(); } };
 }
 
+// все календари «для хозяина» (edit: true) — с выбором диапазона; для гостей остаётся прежний
+const _buildCalendarUnits = buildCalendar;
+buildCalendar = function (host, opts) {
+    return opts && opts.edit ? busyRangeEditor(host, opts) : _buildCalendarUnits.apply(this, arguments);
+};
+
+// ---------- ФОРМА: «Другие номера и домики» ----------
 function unitsInit(editId) {
     const screen = document.getElementById('form-screen');
     if (!screen || !document.getElementById('fmTitle') || !formState) return;
-    const anchor = document.getElementById('fmTitle').closest('.form-block');
-    if (!anchor || document.getElementById('fmUnits')) return;
+    const calBlock = document.getElementById('fmCal') ? document.getElementById('fmCal').closest('.form-block') : null;
+    if (!calBlock || document.getElementById('fmUnits')) return;
     const old = editId ? myAdsAll().find(a => String(a.id) === String(editId)) : null;
-    formState.units = old && Array.isArray(old.units) && old.units.length >= 2 ? old.units.map(unitFromServer) : [];
-    anchor.insertAdjacentHTML('afterend', `
+    formState.units = old && Array.isArray(old.units) ? old.units.map(unitFromServer) : [];
+    if (old && old.main) {           // у карточки с вариантами цена, гости и занятость на верхнем уровне — общие, а свои лежат в main
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        set('fmPrice', old.main.priceNum || ''); set('fmGuests', old.main.guests || ''); set('fmRooms', old.main.rooms || '');
+        formState.busy = new Set(old.main.busy || []);
+    }
+    calBlock.insertAdjacentHTML('afterend', `
         <div class="form-block" id="fmUnits">
-            <div class="form-h">Номера и домики</div>
-            <div class="form-hint" id="fmUnitsHint"></div>
+            <div class="form-h">Другие номера и домики</div>
+            <div class="form-hint">Это объявление — вариант 1. Если по этому адресу есть ещё номера или домики, добавьте их: у каждого своё название, цена, фото и календарь. Всего до ${UNITS_MAX + 1} вариантов.</div>
             <div id="fmUnitList"></div>
             <button type="button" class="ghost-btn small" id="fmUnitAdd"><i class="fas fa-plus"></i> <span></span></button>
         </div>`);
@@ -43,91 +125,48 @@ function unitsInit(editId) {
     document.getElementById('fmUnitList').onclick = (ev) => {
         const ed = ev.target.closest('[data-unit-edit]'), del = ev.target.closest('[data-unit-del]');
         if (ed) unitEdit(Number(ed.dataset.unitEdit));
-        else if (del) unitRemove(Number(del.dataset.unitDel));
+        else if (del) { formState.units.splice(Number(del.dataset.unitDel), 1); unitsPaint(); }
     };
     unitsPaint();
-}
-
-// поля «цена, гости, комнаты, календарь» принадлежат одному варианту; когда вариантов несколько, их заменяет список
-function unitsSingleEls() {
-    const w = (id) => { const el = document.getElementById(id); return el ? el.closest('label.field, .form-block') : null; };
-    return [w('fmPrice'), w('fmGuests'), w('fmRooms'), document.getElementById('fmCal') ? document.getElementById('fmCal').closest('.form-block') : null].filter(Boolean);
 }
 
 function unitsPaint() {
     const list = document.getElementById('fmUnitList');
     if (!list || !formState) return;
-    const units = formState.units || [], multi = units.length >= 2;
-    unitsSingleEls().forEach(el => { el.style.display = multi ? 'none' : ''; });
-    document.getElementById('fmUnitsHint').textContent = multi
-        ? 'Одна карточка в ленте: цена «от» самой низкой, у каждого варианта свой календарь.'
-        : 'Один адрес — одна карточка. Если здесь несколько номеров или домиков, добавьте каждый как вариант: у каждого своя цена, фото и календарь. Максимум ' + UNITS_MAX + '.';
+    const units = formState.units || [];
     const btn = document.getElementById('fmUnitAdd');
-    btn.querySelector('span').textContent = multi ? 'Добавить вариант' : 'Есть ещё номера или домики? Добавить';
+    btn.querySelector('span').textContent = 'Добавить вариант ' + (units.length + 2);
     btn.style.display = units.length >= UNITS_MAX ? 'none' : '';
     list.innerHTML = units.map((u, i) => `
         <div class="unit-row">
-            <div class="unit-main"><b>${unitEsc(u.name || 'Без названия')}</b>
-                <small>${unitEsc(fmtMoney(u.priceNum))}${unitPerWord()}${u.guests ? ' · до ' + unitEsc(u.guests) + ' гост.' : ''}${u.busy.size ? ' · занято дат: ' + u.busy.size : ''}</small></div>
+            <button type="button" class="unit-main" data-unit-edit="${i}"><b>${unitEsc(u.name)}</b>
+                <small>Вариант ${i + 2} · ${unitEsc(fmtMoney(u.priceNum))}${unitPerWord()}${u.guests ? ' · до ' + unitEsc(u.guests) + ' гост.' : ''}${u.busy.size ? ' · занято дат: ' + u.busy.size : ''}</small></button>
             <button type="button" data-unit-edit="${i}" aria-label="Изменить"><i class="fas fa-pen"></i></button>
             <button type="button" data-unit-del="${i}" aria-label="Удалить"><i class="fas fa-trash"></i></button>
         </div>`).join('');
 }
 
-// «Вариант 1» из обычных полей формы (когда человек впервые добавляет второй)
-function unitFromSingle() {
-    const v = (id) => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
-    return { id: 'u1', name: '', priceNum: Number(v('fmPrice')) || 0, guests: v('fmGuests'), rooms: v('fmRooms'), description: '', photos: [], busy: new Set(formState.busy) };
-}
-
-function unitToSingle(u) {
-    const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-    set('fmPrice', u.priceNum || ''); set('fmGuests', u.guests || ''); set('fmRooms', u.rooms || '');
-    formState.busy = new Set(u.busy);
-    const host = document.getElementById('fmCal');
-    if (host) formCal = buildCalendar(host, { busy: formState.busy, edit: true });
-}
-
-function unitRemove(i) {
-    const units = formState.units;
-    if (!units[i]) return;
-    units.splice(i, 1);
-    if (units.length === 1) { unitToSingle(units[0]); formState.units = []; showToast('Остался один вариант: вернули обычную форму'); }
-    unitsPaint();
-}
-
-// окно варианта: i = -1 — новый. Когда вариантов ещё нет, сначала оформляется первый (из обычных полей формы), потом второй
-function unitEdit(i, first) {
+// окно варианта: i = -1 — новый
+function unitEdit(i) {
     const units = formState.units || [];
     const isNew = i < 0;
-    if (isNew && units.length >= UNITS_MAX) { showToast('Не больше ' + UNITS_MAX + ' вариантов'); return; }
-    let base = first || null;
-    if (isNew && !units.length && !base) {
-        const b0 = unitFromSingle();
-        if (!b0.priceNum) { showToast('Сначала укажите цену в форме'); const p = document.getElementById('fmPrice'); if (p) p.focus(); return; }
-        return unitSheet(b0, 'Первый вариант', (done) => unitEdit(-1, done));
-    }
-    const u = isNew ? { id: '', name: '', priceNum: '', guests: '', rooms: '', description: '', photos: [], busy: new Set() } : units[i];
-    unitSheet(u, isNew ? 'Новый вариант' : 'Вариант', (out) => {
-        if (isNew) { if (!units.length) formState.units = [base, out]; else units.push(out); } else units[i] = out;
-        unitsPaint();
-    }, isNew ? null : i);
-}
-
-// общее окно редактирования одного варианта; onDone(вариант) вызывается после «Готово»
-function unitSheet(u, title, onDone, editIndex) {
-    const draft = { ...u, photos: [...u.photos], busy: new Set(u.busy) };
-    const others = (formState.units || []).filter((x, k) => k !== editIndex).reduce((n, x) => n + x.photos.length, 0);
+    if (isNew && units.length >= UNITS_MAX) { showToast('Не больше ' + (UNITS_MAX + 1) + ' вариантов'); return; }
+    const u = isNew ? { id: '', name: '', priceNum: '', guests: '', rooms: '', description: '', amenities: [], photos: [], busy: new Set() } : units[i];
+    const draft = { ...u, photos: [...u.photos], busy: new Set(u.busy), amenities: new Set(u.amenities) };
+    const others = units.filter((x, k) => k !== i).reduce((n, x) => n + x.photos.length, 0);
     const photoRoom = () => Math.min(UNIT_PHOTOS_MAX - draft.photos.length, UNITS_PHOTOS_TOTAL - others - draft.photos.length);
-    openSheet(title, `
+    const n = (isNew ? units.length : i) + 2;
+    openSheet('Вариант ' + n, `
         <div class="unit-form">
             <label class="field"><span>Название</span><input id="unName" maxlength="40" value="${unitEsc(draft.name)}" placeholder="Например: комната на двоих"></label>
-            <label class="field"><span>Цена, ₽ ${unitPerWord() === '/мес' ? 'за месяц' : 'за сутки'}</span><input id="unPrice" type="number" inputmode="numeric" min="0" value="${draft.priceNum || ''}" placeholder="2500"></label>
+            <label class="field"><span>Коротко о варианте</span><textarea id="unDesc" rows="2" maxlength="500" placeholder="Чем отличается: вид, этаж, кровати">${unitEsc(draft.description)}</textarea></label>
             <div class="two-cols">
+                <label class="field"><span>Цена, ₽ ${unitPerWord() === '/мес' ? 'за месяц' : 'за сутки'}</span><input id="unPrice" type="number" inputmode="numeric" min="0" value="${draft.priceNum || ''}" placeholder="2500"></label>
                 <label class="field"><span>Сколько гостей</span><input id="unGuests" type="number" inputmode="numeric" min="1" max="30" value="${unitEsc(draft.guests)}" placeholder="3"></label>
-                <label class="field"><span>Комнаты и площадь</span><input id="unRooms" maxlength="40" value="${unitEsc(draft.rooms)}" placeholder="1 комната · 32 м²"></label>
             </div>
-            <label class="field"><span>Коротко о варианте</span><textarea id="unDesc" rows="2" maxlength="300" placeholder="Чем отличается: вид, этаж, кровати">${unitEsc(draft.description)}</textarea></label>
+            <label class="field"><span>Комнаты и площадь</span><input id="unRooms" maxlength="40" value="${unitEsc(draft.rooms)}" placeholder="1 комната · 32 м²"></label>
+            <div class="form-h">Удобства</div>
+            <div class="chip-row" id="unAmen">${AMENITIES.map(a => `<button type="button" class="chip chip-toggle ${draft.amenities.has(a.l) ? 'on' : ''}" data-a="${unitEsc(a.l)}"><i class="fas ${a.i}"></i>${unitEsc(a.l)}</button>`).join('')}</div>
             <div class="form-h">Фото (до ${UNIT_PHOTOS_MAX} шт.)</div>
             <div class="photo-grid" id="unPhotos"></div>
             <input type="file" id="unFile" accept="image/*" multiple hidden>
@@ -141,6 +180,11 @@ function unitSheet(u, title, onDone, editIndex) {
                 + (photoRoom() > 0 ? '<button type="button" class="photo-add"><i class="fas fa-camera"></i><span>Добавить</span></button>' : '');
         };
         paintPhotos();
+        $('unAmen').onclick = (ev) => {
+            const b = ev.target.closest('.chip-toggle'); if (!b) return;
+            if (draft.amenities.has(b.dataset.a)) draft.amenities.delete(b.dataset.a); else draft.amenities.add(b.dataset.a);
+            b.classList.toggle('on');
+        };
         $('unPhotos').onclick = (ev) => {
             const d = ev.target.closest('[data-del]');
             if (d) { draft.photos.splice(Number(d.dataset.del), 1); paintPhotos(); return; }
@@ -159,9 +203,10 @@ function unitSheet(u, title, onDone, editIndex) {
             const name = $('unName').value.trim(), price = Number($('unPrice').value);
             if (!name) { showToast('Назовите вариант, например «комната на двоих»'); $('unName').focus(); return; }
             if (!price || price <= 0) { showToast('Укажите цену варианта'); return; }
-            const out = { ...draft, name, priceNum: price, guests: $('unGuests').value.trim(), rooms: $('unRooms').value.trim(), description: $('unDesc').value.trim() };
+            const out = { ...draft, name, priceNum: price, guests: $('unGuests').value.trim(), rooms: $('unRooms').value.trim(), description: $('unDesc').value.trim(), amenities: [...draft.amenities] };
+            if (isNew) units.push(out); else units[i] = out;
             closeSheet();
-            onDone(out);
+            unitsPaint();
         };
     });
 }
@@ -174,51 +219,34 @@ wireAdForm = function (screen) {
     try { unitsInit(formState && formState.id ? formState.id : null); } catch (e) { /* без вариантов форма работает как раньше */ }
 };
 
-// сохранение: цена, гости и занятые даты карточки собираются по вариантам, потом работает обычное сохранение
 const _saveAdFormUnits = saveAdForm;
 saveAdForm = function () {
     const units = (formState && formState.units) || [];
-    if (units.length >= 2) {
-        const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-        set('fmPrice', Math.min(...units.map(u => u.priceNum)));
-        const g = units.map(u => parseInt(u.guests, 10)).filter(n => n > 0);
-        set('fmGuests', g.length ? Math.max(...g) : '');
-        set('fmRooms', '');
-        formState.busy = new Set(unitsBusyAll(units));
-        formState._units = units;
-    } else if (formState) formState._units = null;
+    if (formState) formState._units = units.length ? units : null;
     return _saveAdFormUnits.apply(this, arguments);
 };
 
-// отправка: варианты едут вместе с карточкой, фото вариантов сжимаются как обычные
+// отправка: варианты едут вместе с карточкой, фото вариантов сжимаются сильнее обычных; цену «от» и общую занятость считает сервер
 const _publishAdUnits = publishAd;
 publishAd = async function (ad, remoteId, done) {
     const units = formState && document.getElementById('fmTitle') ? formState._units : null;
     if (formState) formState._units = null;          // варианты едут только с этим сохранением, а не со следующим
-    if (units && units.length >= 2) {
+    if (units && units.length) {
         try {
             const out = [];
             for (const u of units) {
                 const photos = [];
                 for (const p of u.photos.slice(0, UNIT_PHOTOS_MAX)) { const fit = await fitPhoto(p, 150000); if (fit) photos.push(fit); }
-                out.push({ id: u.id || undefined, name: u.name, priceNum: u.priceNum, price: fmtMoney(u.priceNum) + unitPerWord(), guests: u.guests, rooms: u.rooms, description: u.description, photos, busy: [...u.busy].sort() });
+                out.push({ id: u.id || undefined, name: u.name, priceNum: u.priceNum, price: fmtMoney(u.priceNum) + unitPerWord(), guests: u.guests, rooms: u.rooms, description: u.description, amenities: u.amenities, photos, busy: [...u.busy].sort() });
             }
-            const min = Math.min(...units.map(u => u.priceNum));
-            ad = { ...ad, units: out, priceNum: min, price: (units.some(u => u.priceNum !== min) ? 'от ' : '') + fmtMoney(min) + unitPerWord(), busy: unitsBusyAll(units),
-                facts: [...(ad.facts || []).filter(f => f && f.i !== 'fa-bed'), { i: 'fa-door-open', t: 'Вариантов: ' + units.length }] };
+            ad = { ...ad, units: out, facts: [...(ad.facts || []), { i: 'fa-door-open', t: 'Вариантов: ' + (units.length + 1) }] };
         } catch (e) { showToast('Не удалось подготовить варианты'); done(false); return; }
     }
     return _publishAdUnits.call(this, ad, remoteId, done);
 };
 
-// ---------- «2 варианта», «5 вариантов» ----------
-function unitsWord(n) {
-    const k = n % 100, d = n % 10;
-    return n + ' ' + (k >= 11 && k <= 14 ? 'вариантов' : d === 1 ? 'вариант' : d >= 2 && d <= 4 ? 'варианта' : 'вариантов');
-}
-
-// ---------- СТРАНИЦА ОБЪЯВЛЕНИЯ: выбор варианта показывает его цену, фото и свой календарь ----------
-let unitPick = null;      // { adId, unit } — вариант, выбранный на открытой странице
+// ---------- СТРАНИЦА ОБЪЯВЛЕНИЯ ----------
+let unitPick = null;      // { adId, unit } — вариант, который гость сейчас смотрит
 
 const _openListingUnits = openListing;
 openListing = function (adId) {
@@ -227,51 +255,118 @@ openListing = function (adId) {
     try { unitsListing(); } catch (e) { /* без вариантов страница работает как раньше */ }
 };
 
+const unitWordOf = (ad) => (ad && ad.terms && ad.terms.some(t => t && t.l === 'Срок аренды' && /длит/i.test(t.v)) ? '/мес' : '/сут');
+const unitPrice = (ad, u) => u.price || (fmtMoney(u.priceNum) + unitWordOf(ad));
+
 function unitsListing() {
     const ad = typeof listingAd !== 'undefined' ? listingAd : null;
-    if (!ad || !Array.isArray(ad.units) || ad.units.length < 2) return;
+    if (!ad || !Array.isArray(ad.units) || !ad.units.length) return;
     const owner = document.querySelector('#listingScroll .owner-card');
     if (!owner || document.getElementById('listingUnits')) return;
-    const word = ad.terms && ad.terms.some(t => t && t.l === 'Срок аренды' && /длит/i.test(t.v)) ? '/мес' : '/сут';
-    const priceOf = (u) => u.price || (fmtMoney(u.priceNum) + word);
-    // компактно: ряд плашек «название · цена» (листается вбок), под ним подробности выбранного варианта
+    // сама страница — первый вариант: его цена и его календарь (а не общая «от» и пересечение занятости)
+    if (ad.main) {
+        const priceEl = document.querySelector('#listingScroll .listing-price');
+        if (priceEl && ad.main.price) priceEl.textContent = ad.main.price;
+        listingAd = { ...ad, priceNum: ad.main.priceNum };
+        const host = document.getElementById('listingCal');
+        if (host) listingCal = buildCalendar(host, { busy: new Set(ad.main.busy || []), onChange: (sel) => { listingSel = sel || { start: null, end: null }; updateCalSummary(); } });
+    }
     owner.insertAdjacentHTML('beforebegin', `
         <section class="l-section" id="listingUnits">
-            <h2 class="l-h">Номера и домики <span class="unit-count">${unitsWord(ad.units.length)}</span></h2>
+            <h2 class="l-h">Другие номера и домики <span class="unit-count">${unitsWord(ad.units.length + 1)} всего</span></h2>
             <div class="unit-tabs" role="tablist">${ad.units.map((u, i) => `
                 <button type="button" class="unit-tab" role="tab" data-unit="${i}" aria-selected="false">
-                    <b>${unitEsc(u.name)}</b><span>${unitEsc(priceOf(u))}</span>
+                    <b>${unitEsc(u.name)}</b><span>${unitEsc(unitPrice(ad, u))}</span>
                 </button>`).join('')}</div>
-            <div class="unit-detail" id="unitDetail"><p class="unit-note">Нажмите на вариант: покажем его фото, цену и свободные даты.</p></div>
+            <div class="unit-detail" id="unitDetail"><p class="unit-note">Нажмите на вариант, чтобы увидеть его фото.</p></div>
         </section>`);
-    const priceEl = document.querySelector('#listingScroll .listing-price');
-    const calHead = document.querySelector('#listingCal') ? document.querySelector('#listingCal').closest('.l-section').querySelector('.l-h') : null;
-    const baseAd = ad, basePrice = priceEl ? priceEl.textContent : '', baseHead = calHead ? calHead.textContent : '';
-    const detail = document.getElementById('unitDetail');
-    const noteHTML = detail.innerHTML;
+    const detail = document.getElementById('unitDetail'), note = detail.innerHTML;
     document.getElementById('listingUnits').onclick = (ev) => {
+        const ph = ev.target.closest('[data-unit-open]');
+        if (ph) { unitOpen(Number(ph.dataset.unitOpen), Number(ph.dataset.photo || 0)); return; }
         const tab = ev.target.closest('.unit-tab');
         if (!tab) return;
-        const i = Number(tab.dataset.unit), same = unitPick && unitPick.unit === baseAd.units[i];
-        const u = same ? null : baseAd.units[i];
-        unitPick = u ? { adId: String(baseAd.id), unit: u } : null;
-        document.querySelectorAll('#listingUnits .unit-tab').forEach(x => { const on = !!u && x === tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
-        if (u) {
-            const meta = [u.guests ? 'до ' + u.guests + ' гост.' : '', u.rooms || ''].filter(Boolean).map(unitEsc).join(' · ');
-            detail.innerHTML = `${u.photos && u.photos.length ? `<div class="unit-photos">${u.photos.map(src => `<img src="${unitEsc(src)}" alt="" loading="lazy">`).join('')}</div>` : ''}
-                <div class="unit-meta"><b>${unitEsc(priceOf(u))}</b>${meta ? ` · <span>${meta}</span>` : ''}</div>
-                ${u.description ? `<p class="unit-desc">${unitEsc(u.description)}</p>` : ''}`;
-        } else detail.innerHTML = noteHTML;
-        listingAd = u ? { ...baseAd, priceNum: u.priceNum } : baseAd;         // сумма за даты считается по цене выбранного варианта
-        if (priceEl) priceEl.textContent = u ? priceOf(u) : basePrice;
-        if (calHead) calHead.textContent = u ? baseHead + ' · ' + u.name : baseHead;
-        const host = document.getElementById('listingCal');
-        if (host) {
-            listingSel = { start: null, end: null };
-            listingCal = buildCalendar(host, { busy: new Set(u ? (u.busy || []) : (baseAd.busy || [])), onChange: (sel) => { listingSel = sel || { start: null, end: null }; updateCalSummary(); } });
-            updateCalSummary();
-        }
+        const i = Number(tab.dataset.unit), same = tab.classList.contains('on');
+        document.querySelectorAll('#listingUnits .unit-tab').forEach(x => { const on = !same && x === tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        if (same) { detail.innerHTML = note; return; }
+        const u = ad.units[i];
+        const meta = [u.guests ? 'до ' + u.guests + ' гост.' : '', u.rooms || ''].filter(Boolean).map(unitEsc).join(' · ');
+        detail.innerHTML = `${u.photos && u.photos.length ? `<div class="unit-photos">${u.photos.map((src, k) => `<img src="${unitEsc(src)}" alt="" loading="lazy" data-unit-open="${i}" data-photo="${k}">`).join('')}</div>` : ''}
+            <div class="unit-meta"><b>${unitEsc(unitPrice(ad, u))}</b>${meta ? ` · <span>${meta}</span>` : ''}</div>
+            <button type="button" class="unit-open" data-unit-open="${i}">Открыть вариант <i class="fas fa-arrow-right"></i></button>`;
     };
+}
+
+// страница отдельного варианта: фото, цена, гости, описание, удобства, календарь
+function unitOpen(i, photoIdx) {
+    const ad = typeof listingAd !== 'undefined' ? listingAd : null;
+    const u = ad && ad.units && ad.units[i];
+    if (!u) return;
+    unitPick = { adId: String(ad.id), unit: u };
+    listingSel = { start: null, end: null };
+    const e = unitEsc;
+    const photos = (u.photos || []).filter(Boolean);
+    const mine = !!ad.mine;
+    const phone = (ad.owner && ad.owner.phone || '').replace(/[^\d+]/g, '');
+    let screen = document.getElementById('unit-screen');
+    if (!screen) { screen = document.createElement('section'); screen.id = 'unit-screen'; screen.className = 'listing-screen unit-screen'; document.body.appendChild(screen); }
+    const chips = [u.guests ? `<span class="chip"><i class="fas fa-users"></i>до ${e(u.guests)} гост.</span>` : '', u.rooms ? `<span class="chip"><i class="fas fa-bed"></i>${e(u.rooms)}</span>` : ''].join('');
+    const amen = (u.amenities || []).map(a => `<span class="chip chip-soft"><i class="fas ${typeof amenityIcon === 'function' ? amenityIcon(a) : 'fa-check'}"></i>${e(a)}</span>`).join('');
+    screen.innerHTML = `
+        <div class="listing-scroll" id="unitScroll">
+            <div class="listing-gallery">
+                ${photos.length ? `<div class="gallery-track" id="unitTrack">${photos.map((src, k) => `<img src="${e(src)}" alt="Фото ${k + 1}" loading="${k ? 'lazy' : 'eager'}" data-lb="${k}">`).join('')}</div>` : '<div class="gallery-empty"><i class="fas fa-image"></i><span>Фото пока нет</span></div>'}
+                <button class="gallery-back" id="unitBack" aria-label="Назад"><i class="fas fa-arrow-left"></i></button>
+                ${photos.length > 1 ? `<div class="gallery-count" id="unitCount">1 / ${photos.length}</div>` : ''}
+            </div>
+            <div class="listing-body">
+                <div class="listing-price-row"><div class="listing-price">${e(unitPrice(ad, u))}</div></div>
+                <h1 class="listing-title">${e(u.name)}</h1>
+                <div class="listing-loc"><i class="fas fa-map-marker-alt"></i>${e(ad.location || '')}</div>
+                ${chips ? `<div class="chip-row">${chips}</div>` : ''}
+                ${u.description ? `<section class="l-section"><h2 class="l-h">Описание</h2><p class="l-text">${e(u.description)}</p></section>` : ''}
+                ${amen ? `<section class="l-section"><h2 class="l-h">Удобства</h2><div class="chip-row">${amen}</div></section>` : ''}
+                <section class="l-section">
+                    <h2 class="l-h">Свободные даты</h2>
+                    <div class="cal" id="unitCal"></div>
+                    <div class="cal-summary" id="unitSummary">Выберите дату заезда и дату выезда</div>
+                </section>
+                <p class="unit-parent">Вариант жилья «${e(ad.title)}». <button type="button" class="rv-link" id="unitParent">Вернуться к объявлению</button></p>
+            </div>
+        </div>
+        ${mine ? '' : `<div class="listing-actions">
+            ${phone ? `<a class="act-call" href="tel:${e(phone)}"><i class="fas fa-phone"></i><span>Позвонить</span></a>` : `<button type="button" class="act-call" id="unitNoPhone"><i class="fas fa-phone"></i><span>Позвонить</span></button>`}
+            <button type="button" class="act-write" id="unitWrite"><i class="fas fa-comment-dots"></i><span id="unitWriteText">Написать</span></button>
+        </div>`}`;
+    screen.style.display = 'flex';
+    const close = () => { if (screen) { screen.style.display = 'none'; screen.innerHTML = ''; } };
+    document.getElementById('unitBack').onclick = close;
+    document.getElementById('unitParent').onclick = close;
+    const np = document.getElementById('unitNoPhone'); if (np) np.onclick = () => showToast('Хозяин не указал телефон');
+    const track = document.getElementById('unitTrack'), cnt = document.getElementById('unitCount');
+    if (track) {
+        if (photoIdx) track.scrollLeft = photoIdx * track.clientWidth;
+        if (cnt) track.addEventListener('scroll', () => { cnt.textContent = (Math.round(track.scrollLeft / track.clientWidth) + 1) + ' / ' + photos.length; }, { passive: true });
+        track.onclick = (ev) => { const im = ev.target.closest('[data-lb]'); if (im) { listingPhotos = photos; openLightbox(Number(im.dataset.lb)); } };
+    }
+    const sum = document.getElementById('unitSummary'), wt = document.getElementById('unitWriteText');
+    buildCalendar(document.getElementById('unitCal'), {
+        busy: new Set(u.busy || []),
+        onChange: (sel) => {
+            listingSel = sel || { start: null, end: null };
+            const { start, end } = listingSel;
+            if (start && end) {
+                const n = daysBetween(start, end), total = (u.priceNum || 0) * n;
+                sum.innerHTML = `<b>${fmtDay(start)} — ${fmtDay(end)}</b> · ${n} ${nightsWord(n)}` + (total ? `<span class="cal-total">≈ ${fmtMoney(total)}</span>` : '');
+                sum.classList.add('ready'); if (wt) wt.textContent = 'Написать · ' + fmtDay(start) + ' — ' + fmtDay(end);
+            } else {
+                sum.textContent = start ? 'Заезд ' + fmtDay(start) + '. Теперь выберите дату выезда' : 'Выберите дату заезда и дату выезда';
+                sum.classList.remove('ready'); if (wt) wt.textContent = 'Написать';
+            }
+        }
+    });
+    const w = document.getElementById('unitWrite');
+    if (w) w.onclick = () => { const id = String(ad.id); close(); openDM(id); };
 }
 
 // в сообщении хозяину называем выбранный вариант
@@ -282,3 +377,42 @@ startDm = function (ownerName, ad, prefill) {
     }
     return _startDmUnits.call(this, ownerName, ad, prefill);
 };
+
+// ---------- «МОИ ПУБЛИКАЦИИ»: занятые даты по вариантам ----------
+function pubUnitChipsHTML(ad) {
+    const e = unitEsc;
+    if (!ad || ad.mine === false) return '';
+    const chip = (uid, label) => `<button type="button" class="pub-unit" data-pub-unit="${e(ad.id)}" data-pub-uid="${e(uid)}"><i class="fas fa-calendar-days"></i>${e(label)}</button>`;
+    if (!Array.isArray(ad.units) || !ad.units.length) return `<div class="pub-units">${chip('', 'Занятые даты')}</div>`;
+    return `<div class="pub-units"><span class="pub-units-h">Занятые даты:</span>${chip('', 'Основной')}${ad.units.map(u => chip(u.id, u.name)).join('')}</div>`;
+}
+
+function pubUnitCalendar(adId, uid) {
+    const ad = myAdsAll().find(a => String(a.id) === String(adId));
+    if (!ad) return;
+    if (ad.partial) { fetchFullAd(ad.id, (ok) => { if (ok) pubUnitCalendar(adId, uid); }); return; }
+    const u = uid ? (ad.units || []).find(x => x.id === uid) : null;
+    if (uid && !u) return;
+    const busy = new Set(u ? u.busy || [] : (ad.main ? ad.main.busy || [] : ad.busy || []));
+    const name = u ? u.name : (ad.units && ad.units.length ? 'Основной' : ad.title);
+    openSheet('Занятые даты · ' + unitEsc(name), `
+        <p class="auth-note" style="margin:0 4px 10px">Нажмите первую и последнюю дату, например с 1 по 15. Период станет красным, затем нажмите «Эти даты заняты».</p>
+        <div class="cal" id="pubCal"></div>
+        <button type="button" class="act-write unit-save" id="pubCalSave"><i class="fas fa-check"></i><span>Сохранить</span></button>`, (el) => {
+        buildCalendar(el.querySelector('#pubCal'), { busy, edit: true });
+        const btn = el.querySelector('#pubCalSave');
+        btn.onclick = () => {
+            btn.disabled = true;
+            fetch(`${SERVER_URL}/api/listings/${encodeURIComponent(ad.id)}/busy`, { method: 'POST', headers: reqAuthHeaders(), body: JSON.stringify({ unit: uid || undefined, busy: [...busy].sort() }) })
+                .then(r => r.json()).then(d => {
+                    if (d && d.ok) { closeSheet(); showToast('Календарь сохранён'); if (typeof fetchRemoteAds === 'function') fetchRemoteAds(); return; }
+                    btn.disabled = false; showToast((d && d.message) || 'Не удалось сохранить');
+                }).catch(() => { btn.disabled = false; showToast('Нет связи с сервером'); });
+        };
+    });
+}
+
+document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('[data-pub-unit]');
+    if (b) { ev.stopPropagation(); pubUnitCalendar(b.dataset.pubUnit, b.dataset.pubUid || ''); }
+}, true);

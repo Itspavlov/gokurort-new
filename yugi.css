@@ -2733,7 +2733,7 @@ html.on-home-top { background-color: var(--hero-top); }
 .pub-bulk small { color: var(--muted, #6b7280); text-align: center; font-size: 12px; }
 
 /* варианты внутри карточки жилья (units.js) */
-#fmUnits .unit-row, .unit-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--glass); }
+.unit-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--glass); }
 .unit-row .unit-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .unit-row .unit-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .unit-row .unit-main small { color: var(--text-muted); }
@@ -2762,3 +2762,29 @@ html.on-home-top { background-color: var(--hero-top); }
 .unit-desc { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.4; }
 /* ленты: «N вариантов» рядом с ценой */
 .ad-units { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--glass); border: 1px solid var(--glass-border); color: var(--text-muted); vertical-align: middle; }
+
+/* варианты: строка в форме — вся нажимается */
+.unit-row .unit-main { width: auto; height: auto; border: 0; border-radius: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; background: none; padding: 0; font: inherit; color: inherit; }
+.unit-row .unit-main b { max-width: 100%; }
+/* календарь хозяина: период выбран — красным, ниже кнопка */
+.cal-edit .cal-day.pick { background: #d93025; color: #fff; border-color: #d93025; }
+.cal-edit .cal-day.pick-start { border-top-left-radius: 50%; border-bottom-left-radius: 50%; }
+.cal-edit .cal-day.pick-end { border-top-right-radius: 50%; border-bottom-right-radius: 50%; }
+.cal-act { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; padding: 8px 10px; border-radius: 14px; background: var(--glass); border: 1px solid var(--glass-border); }
+.cal-act.hint { justify-content: center; font-size: 13px; color: var(--text-muted); background: none; border-style: dashed; }
+.cal-act-label { flex: 1; min-width: 0; font-weight: 700; font-size: 13px; }
+.cal-act-btn { flex: none; padding: 9px 14px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; color: #fff; cursor: pointer; }
+.cal-act-btn.busy { background: #d93025; }
+.cal-act-btn.free { background: #2e7d32; }
+.cal-act-btn:disabled { opacity: .5; }
+.cal-act-x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--glass-border); background: transparent; color: var(--text); cursor: pointer; }
+/* страница варианта и ссылки на неё */
+.unit-open { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 14px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; color: var(--on-accent, #fff); background: var(--accent, #E8643F); cursor: pointer; }
+.unit-photos img { cursor: pointer; }
+.unit-parent { margin: 18px 0 8px; font-size: 13px; color: var(--text-muted); }
+.unit-screen { z-index: 310; }
+/* «Мои публикации»: занятые даты по вариантам */
+.pub-units { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--glass-border); }
+.pub-units-h { font-size: 12px; color: var(--text-muted); }
+.pub-unit { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.pub-unit i { color: var(--accent, #E8643F); }
