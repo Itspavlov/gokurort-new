@@ -216,11 +216,10 @@ function openListing(adId) {
     // условия
     const facts = (ad.facts || []).map(f => `<span class="chip"><i class="fas ${f.i}"></i>${e(f.t)}</span>`).join('');
     const amenities = (ad.amenities || []).map(a => `<span class="chip chip-soft"><i class="fas ${amenityIcon(a)}"></i>${e(a)}</span>`).join('');
-    const terms = (ad.terms || []).map(t => `
-        <div class="term-row">
-            <div class="term-icon"><i class="fas ${t.i}"></i></div>
-            <div><div class="term-label">${e(t.l)}</div><div class="term-value">${e(t.v)}</div></div>
-        </div>`).join('');
+    const terms = (ad.terms || []).map(t => `<div class="term-row"><i class="fas ${t.i}"></i><span class="term-label">${e(t.l)}</span><span class="term-value">${e(t.v)}</span></div>`).join('');
+    const vN = Number(ad.views), vK = vN % 100, vD = vN % 10;
+    const viewsLine = Number.isFinite(vN) && ad.views != null && !String(ad.id).startsWith('my-')
+        ? `<div class="l-views"><i class="fas fa-eye"></i><span>${vN} ${vK >= 11 && vK <= 14 ? 'просмотров' : vD === 1 ? 'просмотр' : vD >= 2 && vD <= 4 ? 'просмотра' : 'просмотров'}</span></div>` : '';
     const rules = (ad.rules || []).map(r => `<li>${e(r)}</li>`).join('');
 
     // другие объявления хозяина
@@ -305,6 +304,7 @@ function openListing(adId) {
                 </section>` : ''}
 
                 ${othersBlock}
+                ${viewsLine}
                 ${mineAd ? `<div class="own-end"><button type="button" class="own-del" id="ownDel"><i class="fas fa-trash"></i><span>Удалить объявление</span></button></div>` : ''}
             </div>
         </div>
