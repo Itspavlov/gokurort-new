@@ -2812,3 +2812,20 @@ html.on-home-top { background-color: var(--hero-top); }
 /* Просмотры — внизу страницы объявления */
 .l-views { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 18px 0 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .l-views i { font-size: 12px; opacity: .8; }
+
+/* Автопродление на зиму */
+.winter-check, .pub-auto { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.winter-check input, .pub-auto input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent, #F08A24); }
+.winter-check span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.winter-check b { font-size: 14px; }
+.winter-check b i, .pub-auto i { color: #5AA9E6; margin-right: 5px; }
+.winter-check small { font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+.pub-auto { align-items: center; margin-top: 8px; padding: 8px 11px; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-border); font-size: 12.5px; font-weight: 600; }
+.pub-auto span { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.pub-auto small { font-size: 11.5px; font-weight: 500; color: var(--text-muted); }
+.pub-ask { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 9px 11px; border-radius: 12px; background: color-mix(in srgb, var(--sun-1, #FFB347) 16%, transparent); border: 1px solid color-mix(in srgb, var(--sun-1, #FFB347) 45%, transparent); }
+.pub-ask b { display: block; font-size: 13px; }
+.pub-ask small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--text-muted); }
+.pub-ask .rp-main { flex: none; white-space: nowrap; }
+.pub-ask .rp-main { border: 0; border-radius: 12px; padding: 9px 13px; background: linear-gradient(135deg, #F7A23A, #F08A24); color: #20130a; font: 800 12.5px/1 var(--font); cursor: pointer; }
+.pub-ask .rp-main:disabled { opacity: .6; }

@@ -101,6 +101,9 @@ buildCalendar = function (host, opts) {
     return opts && opts.edit ? busyRangeEditor(host, opts) : _buildCalendarUnits.apply(this, arguments);
 };
 
+// Зима для автопродления: с 1 октября по 30 апреля (проверку делает и сервер)
+const winterNow = (d = new Date()) => { const m = d.getMonth() + 1; return m >= 10 || m <= 4; };
+
 // ---------- ФОРМА: «Другие номера и домики» ----------
 function unitsInit(editId) {
     const screen = document.getElementById('form-screen');
@@ -121,6 +124,12 @@ function unitsInit(editId) {
             <div id="fmUnitList"></div>
             <button type="button" class="ghost-btn small" id="fmUnitAdd"><i class="fas fa-plus"></i> <span></span></button>
         </div>`);
+    if (winterNow()) {          // автопродление на зиму: галочка видна с 1 октября по 30 апреля
+        document.getElementById('fmUnits').insertAdjacentHTML('afterend', `
+        <div class="form-block" id="fmWinterBlock">
+            <label class="winter-check"><input type="checkbox" id="fmWinter"${old && old.autoWinter ? ' checked' : ''}><span><b><i class="fas fa-snowflake"></i> Автопродление на зиму</b><small>С 1 октября по 30 апреля объявление продлевается само. Раз в месяц спросим, актуальны ли цены и даты. Если не ответите 3 дня, объявление скроется. Летом обновляйте вручную.</small></span></label>
+        </div>`);
+    }
     document.getElementById('fmUnitAdd').onclick = () => unitEdit(-1);
     document.getElementById('fmUnitList').onclick = (ev) => {
         const ed = ev.target.closest('[data-unit-edit]'), del = ev.target.closest('[data-unit-del]');
@@ -223,6 +232,8 @@ const _saveAdFormUnits = saveAdForm;
 saveAdForm = function () {
     const units = (formState && formState.units) || [];
     if (formState) formState._units = units.length ? units : null;
+    const w = document.getElementById('fmWinter');
+    if (formState) formState._winter = w ? w.checked : undefined;     // галочки нет (лето) — флаг не трогаем
     return _saveAdFormUnits.apply(this, arguments);
 };
 
@@ -231,6 +242,8 @@ const _publishAdUnits = publishAd;
 publishAd = async function (ad, remoteId, done) {
     const units = formState && document.getElementById('fmTitle') ? formState._units : null;
     if (formState) formState._units = null;          // варианты едут только с этим сохранением, а не со следующим
+    const winter = formState && document.getElementById('fmTitle') ? formState._winter : undefined;
+    if (typeof winter === 'boolean') ad = { ...ad, autoWinter: winter };
     if (units && units.length) {
         try {
             const out = [];
@@ -398,6 +411,32 @@ function pubUnitChipsHTML(ad) {
     </div>`;
 }
 
+// Автопродление на зиму в «Моих публикациях»: вопрос «Цены и даты актуальны?» и переключатель
+function pubWinterHTML(ad) {
+    const e = unitEsc;
+    if (!ad || ad.mine === false || String(ad.id).startsWith('my-')) return '';
+    let h = '';
+    if (ad.autoWinter && ad.winterAsk > 0) {
+        const d = new Date(ad.winterAsk), p2 = (n) => String(n).padStart(2, '0');
+        h += `<div class="pub-ask"><div><b><i class="fas fa-circle-question"></i> Цены и даты актуальны?</b><small>Ответьте до ${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}, иначе объявление скроется</small></div><button type="button" class="rp-main" data-pub-confirm="${e(ad.id)}">Да, актуально</button></div>`;
+    }
+    if (winterNow() || ad.autoWinter) {
+        h += `<label class="pub-auto"><input type="checkbox" data-pub-auto="${e(ad.id)}"${ad.autoWinter ? ' checked' : ''}${!winterNow() && !ad.autoWinter ? ' disabled' : ''}><span><i class="fas fa-snowflake"></i> Автопродление на зиму${ad.autoWinter ? '<small>до 30 апреля</small>' : ''}</span></label>`;
+    }
+    return h;
+}
+
+function pubWinterCall(path, body, btn, okMsg) {
+    if (btn) btn.disabled = true;
+    fetch(`${SERVER_URL}/api/listings/${encodeURIComponent(path.id)}/${path.act}`, { method: 'POST', headers: reqAuthHeaders(), body: JSON.stringify(body || {}) })
+        .then(r => r.json()).then(d => {
+            if (btn) btn.disabled = false;
+            if (d && d.ok) { if (okMsg) showToast(okMsg); if (typeof fetchRemoteAds === 'function') fetchRemoteAds(); return; }
+            if (btn && btn.type === 'checkbox') btn.checked = !btn.checked;
+            showToast((d && d.message) || 'Не удалось сохранить');
+        }).catch(() => { if (btn) { btn.disabled = false; if (btn.type === 'checkbox') btn.checked = !btn.checked; } showToast('Нет связи с сервером'); });
+}
+
 function pubUnitCalendar(adId, uid) {
     const ad = myAdsAll().find(a => String(a.id) === String(adId));
     if (!ad) return;
@@ -423,7 +462,14 @@ function pubUnitCalendar(adId, uid) {
     });
 }
 
+document.addEventListener('change', (ev) => {
+    const c = ev.target && ev.target.matches && ev.target.matches('[data-pub-auto]') ? ev.target : null;
+    if (c) pubWinterCall({ id: c.dataset.pubAuto, act: 'auto' }, { on: c.checked }, c, c.checked ? 'Автопродление включено до 30 апреля' : 'Автопродление выключено');
+}, true);
+
 document.addEventListener('click', (ev) => {
+    const cf = ev.target.closest && ev.target.closest('[data-pub-confirm]');
+    if (cf) { ev.stopPropagation(); pubWinterCall({ id: cf.dataset.pubConfirm, act: 'confirm' }, {}, cf, 'Спасибо! Объявление остаётся в ленте'); return; }
     const t = ev.target.closest && ev.target.closest('[data-pub-toggle]');
     if (t) {
         ev.stopPropagation();

@@ -159,7 +159,7 @@ function pubAdsHTML() {
         return pubCardHTML({
             img: ad.image, icon: 'fa-image', title: ad.title, price: ad.price,
             open: `openListing('${ad.id}')`,
-            extra: !hid && typeof pubUnitChipsHTML === 'function' ? pubUnitChipsHTML(ad) : '',
+            extra: !hid ? (typeof pubUnitChipsHTML === 'function' ? pubUnitChipsHTML(ad) : '') + (typeof pubWinterHTML === 'function' ? pubWinterHTML(ad) : '') : '',
             meta: `<span class="ad-status ${hid ? 'off' : 'on'}">${hid ? 'Скрыто' : 'Активно'}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${ad.location ? `<span><i class="fas fa-location-dot"></i>${e(ad.location)}</span>` : ''}`,
             actions: `${hid ? '' : `<button type="button" onclick="bumpListing('${ad.id}')"><i class="fas fa-arrow-up"></i> Поднять</button>`}<button type="button" onclick="openAdForm('${ad.id}')"><i class="fas fa-pen"></i> Изменить</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
         });
@@ -170,7 +170,7 @@ function pubAdsHTML() {
         const days = ad.purgeAt ? Math.max(1, Math.ceil((ad.purgeAt - Date.now()) / 864e5)) : 0;
         return pubCardHTML({
             img: ad.image, icon: 'fa-image', title: ad.title, price: ad.price, cls: 'pub-arch',
-            meta: `<span class="ad-status old">Снято</span>${days ? `<span><i class="fas fa-box-archive"></i>Хранится ещё ${days} дн.</span>` : ''}`,
+            meta: `<span class="ad-status old">Снято</span>${ad.hiddenAt ? '<span><i class="fas fa-circle-question"></i>Нет подтверждения, что цены и даты актуальны</span>' : ''}${days ? `<span><i class="fas fa-box-archive"></i>Хранится ещё ${days} дн.</span>` : ''}`,
             actions: `<button type="button" class="rp-main" onclick="republishAd('${ad.id}', this)"><i class="fas fa-rotate-right"></i> Опубликовать снова</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
         });
     }).join('') : '';
