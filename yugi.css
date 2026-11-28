@@ -2742,16 +2742,23 @@ html.on-home-top { background-color: var(--hero-top); }
 .unit-form .form-h { margin: 14px 0 8px; }
 .unit-form .unit-save { width: 100%; margin-top: 16px; justify-content: center; }
 
-/* страница объявления: варианты */
+/* страница объявления: варианты (компактно: плашки вбок + подробности выбранного) */
 .l-h .unit-count { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-left: 6px; }
-.unit-note { margin: 0 0 10px; font-size: 13px; color: var(--text-muted); }
-.unit-pick { display: flex; flex-direction: column; gap: 8px; }
-.unit-card { display: flex; gap: 12px; align-items: stretch; text-align: left; width: 100%; padding: 10px; border-radius: 16px; border: 1.5px solid var(--glass-border); background: var(--glass); color: var(--text); cursor: pointer; font: inherit; }
-.unit-card.on { border-color: var(--accent, #E8643F); box-shadow: 0 0 0 3px rgba(232, 100, 63, .14); }
-.unit-card img { flex: none; width: 76px; height: 76px; border-radius: 12px; object-fit: cover; }
-.unit-card .unit-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.unit-card .unit-price { font-weight: 700; }
-.unit-card small { color: var(--text-muted); }
-.unit-card .unit-desc { margin-top: 2px; }
+.unit-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.unit-tabs::-webkit-scrollbar { display: none; }
+.unit-tab { flex: none; scroll-snap-align: start; display: flex; flex-direction: column; gap: 1px; align-items: flex-start; max-width: 70vw; padding: 8px 12px; border-radius: 14px; border: 1.5px solid var(--glass-border); background: var(--glass); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.unit-tab b { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-tab span { font-size: 12px; color: var(--text-muted); }
+.unit-tab.on { border-color: var(--accent, #E8643F); box-shadow: 0 0 0 3px rgba(232, 100, 63, .14); }
+.unit-tab.on span { color: var(--text); font-weight: 700; }
+.unit-detail { margin-top: 2px; }
+.unit-note { margin: 0; font-size: 13px; color: var(--text-muted); }
+.unit-photos { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 4px -2px 8px; padding: 0 2px; scrollbar-width: none; }
+.unit-photos::-webkit-scrollbar { display: none; }
+.unit-photos img { flex: none; scroll-snap-align: start; width: 74%; max-width: 260px; height: 150px; object-fit: cover; border-radius: 14px; }
+.unit-photos img:only-child { width: 100%; max-width: none; }
+.unit-meta { font-size: 14px; }
+.unit-meta span { color: var(--text-muted); }
+.unit-desc { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.4; }
 /* ленты: «N вариантов» рядом с ценой */
 .ad-units { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--glass); border: 1px solid var(--glass-border); color: var(--text-muted); vertical-align: middle; }

@@ -6,7 +6,8 @@
 // а при сохранении подставляет цену, гостей и занятые даты карточки по вариантам.
 // ============================================
 const UNITS_MAX = 10;
-const UNIT_PHOTOS_MAX = 2;
+const UNIT_PHOTOS_MAX = 8;       // фото одного варианта
+const UNITS_PHOTOS_TOTAL = 30;   // и всего во всех вариантах карточки
 
 const unitEsc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s));
 const unitPerWord = () => (formState && formState.term === 'long' ? '/мес' : '/сут');
@@ -66,7 +67,7 @@ function unitsPaint() {
     btn.style.display = units.length >= UNITS_MAX ? 'none' : '';
     list.innerHTML = units.map((u, i) => `
         <div class="unit-row">
-            <div class="unit-main"><b>${unitEsc(u.name)}</b>
+            <div class="unit-main"><b>${unitEsc(u.name || 'Без названия')}</b>
                 <small>${unitEsc(fmtMoney(u.priceNum))}${unitPerWord()}${u.guests ? ' · до ' + unitEsc(u.guests) + ' гост.' : ''}${u.busy.size ? ' · занято дат: ' + u.busy.size : ''}</small></div>
             <button type="button" data-unit-edit="${i}" aria-label="Изменить"><i class="fas fa-pen"></i></button>
             <button type="button" data-unit-del="${i}" aria-label="Удалить"><i class="fas fa-trash"></i></button>
@@ -76,7 +77,7 @@ function unitsPaint() {
 // «Вариант 1» из обычных полей формы (когда человек впервые добавляет второй)
 function unitFromSingle() {
     const v = (id) => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
-    return { id: 'u1', name: 'Вариант 1', priceNum: Number(v('fmPrice')) || 0, guests: v('fmGuests'), rooms: v('fmRooms'), description: '', photos: [], busy: new Set(formState.busy) };
+    return { id: 'u1', name: '', priceNum: Number(v('fmPrice')) || 0, guests: v('fmGuests'), rooms: v('fmRooms'), description: '', photos: [], busy: new Set(formState.busy) };
 }
 
 function unitToSingle(u) {
@@ -95,28 +96,39 @@ function unitRemove(i) {
     unitsPaint();
 }
 
-// окно варианта: i = -1 — новый
-function unitEdit(i) {
+// окно варианта: i = -1 — новый. Когда вариантов ещё нет, сначала оформляется первый (из обычных полей формы), потом второй
+function unitEdit(i, first) {
     const units = formState.units || [];
     const isNew = i < 0;
     if (isNew && units.length >= UNITS_MAX) { showToast('Не больше ' + UNITS_MAX + ' вариантов'); return; }
-    let base = null;
-    if (isNew && !units.length) {
-        base = unitFromSingle();
-        if (!base.priceNum) { showToast('Сначала укажите цену первого варианта'); const p = document.getElementById('fmPrice'); if (p) p.focus(); return; }
+    let base = first || null;
+    if (isNew && !units.length && !base) {
+        const b0 = unitFromSingle();
+        if (!b0.priceNum) { showToast('Сначала укажите цену в форме'); const p = document.getElementById('fmPrice'); if (p) p.focus(); return; }
+        return unitSheet(b0, 'Первый вариант', (done) => unitEdit(-1, done));
     }
-    const u = isNew ? { id: '', name: 'Вариант ' + ((units.length || 1) + 1), priceNum: '', guests: '', rooms: '', description: '', photos: [], busy: new Set() } : units[i];
+    const u = isNew ? { id: '', name: '', priceNum: '', guests: '', rooms: '', description: '', photos: [], busy: new Set() } : units[i];
+    unitSheet(u, isNew ? 'Новый вариант' : 'Вариант', (out) => {
+        if (isNew) { if (!units.length) formState.units = [base, out]; else units.push(out); } else units[i] = out;
+        unitsPaint();
+    }, isNew ? null : i);
+}
+
+// общее окно редактирования одного варианта; onDone(вариант) вызывается после «Готово»
+function unitSheet(u, title, onDone, editIndex) {
     const draft = { ...u, photos: [...u.photos], busy: new Set(u.busy) };
-    openSheet(isNew ? 'Новый вариант' : 'Вариант', `
+    const others = (formState.units || []).filter((x, k) => k !== editIndex).reduce((n, x) => n + x.photos.length, 0);
+    const photoRoom = () => Math.min(UNIT_PHOTOS_MAX - draft.photos.length, UNITS_PHOTOS_TOTAL - others - draft.photos.length);
+    openSheet(title, `
         <div class="unit-form">
-            <label class="field"><span>Название</span><input id="unName" maxlength="40" value="${unitEsc(draft.name)}" placeholder="Например: Номер 2 или Домик у моря"></label>
+            <label class="field"><span>Название</span><input id="unName" maxlength="40" value="${unitEsc(draft.name)}" placeholder="Например: комната на двоих"></label>
             <label class="field"><span>Цена, ₽ ${unitPerWord() === '/мес' ? 'за месяц' : 'за сутки'}</span><input id="unPrice" type="number" inputmode="numeric" min="0" value="${draft.priceNum || ''}" placeholder="2500"></label>
             <div class="two-cols">
                 <label class="field"><span>Сколько гостей</span><input id="unGuests" type="number" inputmode="numeric" min="1" max="30" value="${unitEsc(draft.guests)}" placeholder="3"></label>
                 <label class="field"><span>Комнаты и площадь</span><input id="unRooms" maxlength="40" value="${unitEsc(draft.rooms)}" placeholder="1 комната · 32 м²"></label>
             </div>
             <label class="field"><span>Коротко о варианте</span><textarea id="unDesc" rows="2" maxlength="300" placeholder="Чем отличается: вид, этаж, кровати">${unitEsc(draft.description)}</textarea></label>
-            <div class="form-h">Фото варианта (до ${UNIT_PHOTOS_MAX})</div>
+            <div class="form-h">Фото (до ${UNIT_PHOTOS_MAX} шт.)</div>
             <div class="photo-grid" id="unPhotos"></div>
             <input type="file" id="unFile" accept="image/*" multiple hidden>
             <div class="form-h">Занятые даты</div>
@@ -126,7 +138,7 @@ function unitEdit(i) {
         const $ = (id) => el.querySelector('#' + id);
         const paintPhotos = () => {
             $('unPhotos').innerHTML = draft.photos.map((src, k) => `<div class="photo-tile ${k === 0 ? 'cover' : ''}"><img src="${src}" alt=""><button type="button" data-del="${k}" aria-label="Убрать фото"><i class="fas fa-xmark"></i></button></div>`).join('')
-                + (draft.photos.length < UNIT_PHOTOS_MAX ? '<button type="button" class="photo-add"><i class="fas fa-camera"></i><span>Добавить</span></button>' : '');
+                + (photoRoom() > 0 ? '<button type="button" class="photo-add"><i class="fas fa-camera"></i><span>Добавить</span></button>' : '');
         };
         paintPhotos();
         $('unPhotos').onclick = (ev) => {
@@ -135,7 +147,8 @@ function unitEdit(i) {
             if (ev.target.closest('.photo-add')) $('unFile').click();
         };
         $('unFile').onchange = async () => {
-            const room = UNIT_PHOTOS_MAX - draft.photos.length;
+            const room = photoRoom();
+            if (room <= 0) showToast('Всего не больше ' + UNITS_PHOTOS_TOTAL + ' фото во всех вариантах');
             for (const f of [...$('unFile').files].slice(0, Math.max(0, room))) {
                 try { draft.photos.push(await fileToDataURL(f, 1000, 0.72)); } catch (e) { /* битый файл пропускаем */ }
             }
@@ -144,14 +157,11 @@ function unitEdit(i) {
         buildCalendar($('unCal'), { busy: draft.busy, edit: true });
         $('unSave').onclick = () => {
             const name = $('unName').value.trim(), price = Number($('unPrice').value);
-            if (!name) { showToast('Введите название варианта'); return; }
+            if (!name) { showToast('Назовите вариант, например «комната на двоих»'); $('unName').focus(); return; }
             if (!price || price <= 0) { showToast('Укажите цену варианта'); return; }
             const out = { ...draft, name, priceNum: price, guests: $('unGuests').value.trim(), rooms: $('unRooms').value.trim(), description: $('unDesc').value.trim() };
-            if (isNew) {
-                if (!units.length) formState.units = [base, out]; else units.push(out);
-            } else units[i] = out;
             closeSheet();
-            unitsPaint();
+            onDone(out);
         };
     });
 }
@@ -190,7 +200,7 @@ publishAd = async function (ad, remoteId, done) {
             const out = [];
             for (const u of units) {
                 const photos = [];
-                for (const p of u.photos.slice(0, UNIT_PHOTOS_MAX)) { const fit = await fitPhoto(p, 330000); if (fit) photos.push(fit); }
+                for (const p of u.photos.slice(0, UNIT_PHOTOS_MAX)) { const fit = await fitPhoto(p, 150000); if (fit) photos.push(fit); }
                 out.push({ id: u.id || undefined, name: u.name, priceNum: u.priceNum, price: fmtMoney(u.priceNum) + unitPerWord(), guests: u.guests, rooms: u.rooms, description: u.description, photos, busy: [...u.busy].sort() });
             }
             const min = Math.min(...units.map(u => u.priceNum));
@@ -223,33 +233,37 @@ function unitsListing() {
     const owner = document.querySelector('#listingScroll .owner-card');
     if (!owner || document.getElementById('listingUnits')) return;
     const word = ad.terms && ad.terms.some(t => t && t.l === 'Срок аренды' && /длит/i.test(t.v)) ? '/мес' : '/сут';
+    const priceOf = (u) => u.price || (fmtMoney(u.priceNum) + word);
+    // компактно: ряд плашек «название · цена» (листается вбок), под ним подробности выбранного варианта
     owner.insertAdjacentHTML('beforebegin', `
         <section class="l-section" id="listingUnits">
             <h2 class="l-h">Номера и домики <span class="unit-count">${unitsWord(ad.units.length)}</span></h2>
-            <p class="unit-note">Выберите вариант, чтобы увидеть его цену и свободные даты.</p>
-            <div class="unit-pick">${ad.units.map((u, i) => `
-                <button type="button" class="unit-card" data-unit="${i}" aria-pressed="false">
-                    ${u.photos && u.photos[0] ? `<img src="${unitEsc(u.photos[0])}" alt="" loading="lazy">` : ''}
-                    <span class="unit-info">
-                        <b>${unitEsc(u.name)}</b>
-                        <span class="unit-price">${unitEsc(u.price || (fmtMoney(u.priceNum) + word))}</span>
-                        <small>${[u.guests ? 'до ' + u.guests + ' гост.' : '', u.rooms || ''].filter(Boolean).map(unitEsc).join(' · ')}</small>
-                        ${u.description ? `<small class="unit-desc">${unitEsc(u.description)}</small>` : ''}
-                    </span>
+            <div class="unit-tabs" role="tablist">${ad.units.map((u, i) => `
+                <button type="button" class="unit-tab" role="tab" data-unit="${i}" aria-selected="false">
+                    <b>${unitEsc(u.name)}</b><span>${unitEsc(priceOf(u))}</span>
                 </button>`).join('')}</div>
+            <div class="unit-detail" id="unitDetail"><p class="unit-note">Нажмите на вариант: покажем его фото, цену и свободные даты.</p></div>
         </section>`);
     const priceEl = document.querySelector('#listingScroll .listing-price');
     const calHead = document.querySelector('#listingCal') ? document.querySelector('#listingCal').closest('.l-section').querySelector('.l-h') : null;
     const baseAd = ad, basePrice = priceEl ? priceEl.textContent : '', baseHead = calHead ? calHead.textContent : '';
+    const detail = document.getElementById('unitDetail');
+    const noteHTML = detail.innerHTML;
     document.getElementById('listingUnits').onclick = (ev) => {
-        const b = ev.target.closest('.unit-card');
-        if (!b) return;
-        const i = Number(b.dataset.unit), same = unitPick && unitPick.unit === baseAd.units[i];
+        const tab = ev.target.closest('.unit-tab');
+        if (!tab) return;
+        const i = Number(tab.dataset.unit), same = unitPick && unitPick.unit === baseAd.units[i];
         const u = same ? null : baseAd.units[i];
         unitPick = u ? { adId: String(baseAd.id), unit: u } : null;
-        document.querySelectorAll('#listingUnits .unit-card').forEach(x => { const on = !!u && x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        document.querySelectorAll('#listingUnits .unit-tab').forEach(x => { const on = !!u && x === tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        if (u) {
+            const meta = [u.guests ? 'до ' + u.guests + ' гост.' : '', u.rooms || ''].filter(Boolean).map(unitEsc).join(' · ');
+            detail.innerHTML = `${u.photos && u.photos.length ? `<div class="unit-photos">${u.photos.map(src => `<img src="${unitEsc(src)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+                <div class="unit-meta"><b>${unitEsc(priceOf(u))}</b>${meta ? ` · <span>${meta}</span>` : ''}</div>
+                ${u.description ? `<p class="unit-desc">${unitEsc(u.description)}</p>` : ''}`;
+        } else detail.innerHTML = noteHTML;
         listingAd = u ? { ...baseAd, priceNum: u.priceNum } : baseAd;         // сумма за даты считается по цене выбранного варианта
-        if (priceEl) priceEl.textContent = u ? (u.price || basePrice) : basePrice;
+        if (priceEl) priceEl.textContent = u ? priceOf(u) : basePrice;
         if (calHead) calHead.textContent = u ? baseHead + ' · ' + u.name : baseHead;
         const host = document.getElementById('listingCal');
         if (host) {
