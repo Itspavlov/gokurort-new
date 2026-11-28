@@ -42,11 +42,10 @@ function housingCounts() {
 }
 
 function housingChipsHTML(room) {
-    const counts = housingCounts();
     // «Все» — общая лента; повторное нажатие на выбранный тип тоже возвращает её
     return `<div class="cat-chips-wrap"><div class="cat-chips" id="catChips" role="tablist" aria-label="Тип жилья">${HOUSING_CATS.map(c => `
         <button type="button" role="tab" class="cat-chip ${c.room === room ? 'on' : ''}" aria-selected="${c.room === room}" data-room="${c.room}" onclick="openHousingRoom('${c.room === room ? 'housing' : c.room}')">
-            <i class="fas ${c.icon}"></i><span>${c.label}</span>${counts[c.id] ? `<b>${counts[c.id]}</b>` : ''}
+            <i class="fas ${c.icon}"></i><span>${c.label}</span>
         </button>`).join('')}</div></div>`;
 }
 
@@ -56,17 +55,9 @@ function openHousingRoom(room) {
     openGroup(room);
 }
 
-// Цифры на чипсах обновляются, когда с сервера приходят объявления
+// Цифр на чипсах нет (убрали); функцию оставляем, её вызывают при обновлении ленты
 function refreshHousingChips() {
-    const wrap = document.getElementById('catChips');
-    if (!wrap || !isHousingRoom(currentRoom)) return;
-    const counts = housingCounts();
-    wrap.querySelectorAll('.cat-chip').forEach(btn => {
-        const c = housingCatByRoom(btn.dataset.room);
-        let b = btn.querySelector('b');
-        if (counts[c.id]) { if (!b) { b = document.createElement('b'); btn.appendChild(b); } b.textContent = counts[c.id]; }
-        else if (b) b.remove();
-    });
+    document.querySelectorAll('#catChips .cat-chip b').forEach(b => b.remove());
 }
 
 function centerActiveChip() {
