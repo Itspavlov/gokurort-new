@@ -2761,7 +2761,12 @@ html.on-home-top { background-color: var(--hero-top); }
 .unit-meta span { color: var(--text-muted); }
 .unit-desc { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.4; }
 /* ленты: «N вариантов» рядом с ценой */
-.ad-units { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--glass); border: 1px solid var(--glass-border); color: var(--text-muted); vertical-align: middle; }
+.ad-units { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; font: 700 11px/1.3 var(--font); white-space: nowrap; background: var(--glass); border: 1px solid var(--glass-border); color: var(--text-muted); }
+.ad-units i { font-size: 10px; opacity: .85; }
+.ad-row1 { flex-wrap: nowrap !important; align-items: center; }
+.ad-row1 .chat-ad-price { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ad-card-price { display: flex; align-items: center; gap: 6px; }
+.ad-card-price .acp-v { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* варианты: строка в форме — вся нажимается */
 .unit-row .unit-main { width: auto; height: auto; border: 0; border-radius: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; background: none; padding: 0; font: inherit; color: inherit; }

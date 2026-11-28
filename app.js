@@ -800,7 +800,7 @@ function renderHousingMessage(ad) {
                         ${sl.n ? `<span class="ph-count"><i class="fas fa-camera"></i><span><b class="cur">1</b>/${sl.n}</span></span>` : ''}
                     </div>
                     <div class="ad-info">
-                        <div class="ad-row1"><div class="chat-ad-price">${escapeHtml(ad.price)}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units">${unitsWord(ad.unitsCount)}</span>` : ''}</div></div>
+                        <div class="ad-row1"><div class="chat-ad-price">${escapeHtml(ad.price)}</div>${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units" title="${unitsWord(ad.unitsCount)}" aria-label="${unitsWord(ad.unitsCount)}"><i class="fas fa-layer-group"></i>${ad.unitsCount}</span>` : ''}</div>
                         <div class="chat-ad-title" data-ugc>${escapeHtml(ad.title)}</div>
                         <div class="chat-ad-location" data-ugc><i class="fas fa-map-marker-alt"></i><span>${escapeHtml(adTownOnly(ad.location))}</span></div>
                         ${adOwnerStripHTML(ad)}
@@ -988,8 +988,8 @@ function renderFeatured() {
                 ${adBadgesHTML(ad)}
             </div>
             <div class="ad-card-body">
-                <div class="ad-card-price">${escapeHtml(ad.price)}${typeof ratingBadge === 'function' ? ratingBadge(ad) : ''}</div>
-                <div class="ad-card-title">${escapeHtml(ad.title)}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units">${unitsWord(ad.unitsCount)}</span>` : ''}</div>
+                <div class="ad-card-price"><span class="acp-v">${escapeHtml(ad.price)}</span>${typeof ratingBadge === 'function' ? ratingBadge(ad) : ''}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units" title="${unitsWord(ad.unitsCount)}" aria-label="${unitsWord(ad.unitsCount)}"><i class="fas fa-layer-group"></i>${ad.unitsCount}</span>` : ''}</div>
+                <div class="ad-card-title">${escapeHtml(ad.title)}</div>
                 <div class="ad-card-loc"><i class="fas fa-map-marker-alt"></i><span>${escapeHtml(adTownOnly(ad.location))}</span></div>
             </div>
         </div>

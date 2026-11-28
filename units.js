@@ -435,3 +435,15 @@ document.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('[data-pub-unit]');
     if (b) { ev.stopPropagation(); pubUnitCalendar(b.dataset.pubUnit, b.dataset.pubUid || ''); }
 }, true);
+
+// Позвонить — только для вошедших: гостю вместо звонка открывается вход
+document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[href^="tel:"]');
+    if (!a) return;
+    let acc = true;
+    try { acc = typeof getAccount === 'function' ? !!getAccount() : true; } catch (_) {}
+    if (acc) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (typeof showToast === 'function') showToast('Войдите, чтобы позвонить');
+    if (typeof openAuthSheet === 'function') openAuthSheet(() => { if (typeof showToast === 'function') showToast('Вы вошли — нажмите «Позвонить»'); }, 'login');
+}, true);
