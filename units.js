@@ -27,10 +27,10 @@ function unitsBusyAll(units) {
 function unitsInit(editId) {
     const screen = document.getElementById('form-screen');
     if (!screen || !document.getElementById('fmTitle') || !formState) return;
-    const old = editId ? myAdsAll().find(a => String(a.id) === String(editId)) : null;
-    formState.units = old && Array.isArray(old.units) && old.units.length >= 2 ? old.units.map(unitFromServer) : [];
     const anchor = document.getElementById('fmTitle').closest('.form-block');
     if (!anchor || document.getElementById('fmUnits')) return;
+    const old = editId ? myAdsAll().find(a => String(a.id) === String(editId)) : null;
+    formState.units = old && Array.isArray(old.units) && old.units.length >= 2 ? old.units.map(unitFromServer) : [];
     anchor.insertAdjacentHTML('afterend', `
         <div class="form-block" id="fmUnits">
             <div class="form-h">Номера и домики</div>
@@ -156,11 +156,12 @@ function unitEdit(i) {
     });
 }
 
-// форма: добавляем блок вариантов
-const _openAdFormUnits = openAdForm;
-openAdForm = function (editId) {
-    _openAdFormUnits.apply(this, arguments);
-    try { unitsInit(editId); } catch (e) { /* без вариантов форма работает как раньше */ }
+// форма: добавляем блок вариантов. Цепляемся к wireAdForm, а не к openAdForm: «Добавить новое жильё» и «Изменить» из окна выбора
+// открывают форму в обход обёрток openAdForm, а wireAdForm вызывается при любом открытии формы
+const _wireAdFormUnits = wireAdForm;
+wireAdForm = function (screen) {
+    _wireAdFormUnits.apply(this, arguments);
+    try { unitsInit(formState && formState.id ? formState.id : null); } catch (e) { /* без вариантов форма работает как раньше */ }
 };
 
 // сохранение: цена, гости и занятые даты карточки собираются по вариантам, потом работает обычное сохранение
