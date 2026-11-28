@@ -29,11 +29,6 @@ function busyRangeEditor(host, opts) {
     const today = toISO(new Date());
     const view = new Date(); view.setDate(1); view.setHours(12, 0, 0, 0);
     let sel = { start: null, end: null };
-    if (opts.pick && opts.pick.start) {       // период уже выделен (запрос гостя): открываем его месяц
-        sel = { start: opts.pick.start, end: opts.pick.end && opts.pick.end !== opts.pick.start ? opts.pick.end : null };
-        const ps = opts.pick.start > today ? opts.pick.start : today;
-        view.setFullYear(Number(ps.slice(0, 4)), Number(ps.slice(5, 7)) - 1, 1);
-    }
     const lastDay = () => sel.end || sel.start;
     const pickDays = () => { const out = []; if (!sel.start) return out; for (let d = sel.start; d <= lastDay(); d = addDays(d, 1)) if (d >= today) out.push(d); return out; };
 
@@ -395,85 +390,7 @@ startDm = function (ownerName, ad, prefill) {
     if (unitPick && ad && String(ad.id) === unitPick.adId && typeof prefill === 'string') {
         prefill = prefill.replace('Интересует «' + ad.title + '»', 'Интересует «' + ad.title + '», вариант «' + unitPick.unit.name + '»');
     }
-    // даты, выбранные гостем, уходят в сообщение словами («с 5 по 10 декабря») и отдельно — для кнопки «Проверить даты» у хозяина
-    window._dmBooking = null;
-    const sel = typeof listingSel !== 'undefined' ? listingSel : null;
-    if (ad && /^l_/.test(String(ad.id)) && sel && sel.start && sel.end && typeof prefill === 'string') {
-        const phrase = rangeRu(sel.start, sel.end);
-        prefill = prefill.replace(/, даты: .*?\. Свободно\?$/, ', ' + phrase + '. Свободно?');
-        window._dmBooking = { adId: String(ad.id), unit: unitPick && String(ad.id) === unitPick.adId && unitPick.unit ? unitPick.unit.id : undefined, from: sel.start, to: sel.end, phrase };
-    }
     return _startDmUnits.call(this, ownerName, ad, prefill);
-};
-
-// ---------- ЗАПРОС ДАТ В СООБЩЕНИИ ----------
-const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-function rangeRu(from, to) {
-    const f = from.split('-').map(Number), t = to.split('-').map(Number);
-    if (from === to) return 'на ' + f[2] + ' ' + MONTHS_GEN[f[1] - 1];
-    return f[1] === t[1] && f[0] === t[0] ? `с ${f[2]} по ${t[2]} ${MONTHS_GEN[t[1] - 1]}` : `с ${f[2]} ${MONTHS_GEN[f[1] - 1]} по ${t[2]} ${MONTHS_GEN[t[1] - 1]}`;
-}
-
-// к первому отправленному сообщению с этими датами прикладываем booking (при повторе отправки с тем же clientId он тоже уходит)
-const bookingByClient = new Map();
-const _sendDmBk = sendDm;
-sendDm = function () {
-    const b = window._dmBooking, input = document.getElementById('chatInput');
-    if (b && typeof currentDm !== 'undefined' && currentDm && input && input.value.includes(b.phrase)) window._dmBookingSend = { adId: b.adId, unit: b.unit, from: b.from, to: b.to };
-    try { return _sendDmBk.apply(this, arguments); } finally { window._dmBookingSend = null; }
-};
-const _socketAskBk = socketAsk;
-socketAsk = function (event, data, cb) {
-    if (event === 'dm-send' && data && data.clientId) {
-        if (window._dmBookingSend) { bookingByClient.set(data.clientId, window._dmBookingSend); window._dmBookingSend = null; window._dmBooking = null; }
-        const bk = bookingByClient.get(data.clientId);
-        if (bk) data = { ...data, booking: bk };
-    }
-    return _socketAskBk.call(this, event, data, cb);
-};
-
-// диалог, который сейчас открыт: из него берём объявление, о котором идёт речь
-let bkConv = null;
-const _openDmChatBk = openDmChat;
-openDmChat = function (conv) { bkConv = conv || null; return _openDmChatBk.apply(this, arguments); };
-
-// даты из текста сообщения («с 5 по 10 декабря», «с 28 ноября по 3 декабря», «на 5 декабря») — если сервер даты не приложил
-function bookingFromText(text) {
-    const t = String(text || '');
-    if (!/интересует/i.test(t)) return null;
-    const M = MONTHS_GEN.join('|');
-    let m = t.match(new RegExp(`с (\\d{1,2}) (${M}) по (\\d{1,2}) (${M})`)) || t.match(new RegExp(`с (\\d{1,2}) по (\\d{1,2}) (${M})`)) || t.match(new RegExp(`на (\\d{1,2}) (${M})`));
-    if (!m) return null;
-    let d1, m1, d2, m2;
-    if (m.length === 5) [d1, m1, d2, m2] = [m[1], m[2], m[3], m[4]];
-    else if (m.length === 4 && /^с/.test(m[0])) [d1, m1, d2, m2] = [m[1], m[3], m[2], m[3]];
-    else [d1, m1, d2, m2] = [m[1], m[2], m[1], m[2]];
-    const today = toISO(new Date()), y0 = new Date().getFullYear();
-    const mk = (d, mon, y) => y + '-' + p2(MONTHS_GEN.indexOf(mon) + 1) + '-' + p2(Number(d));
-    let y = y0, from = mk(d1, m1, y);
-    if (from < addDays(today, -1)) { y++; from = mk(d1, m1, y); }
-    let to = mk(d2, m2, y);
-    if (to < from) to = mk(d2, m2, y + 1);
-    const vm = t.match(/вариант «([^»]+)»/);
-    return { from, to, unitName: vm ? vm[1] : '' };
-}
-
-// у хозяина под таким сообщением кнопка «Проверить даты» → календарь этого варианта
-const _renderDmMessageBk = renderDmMessage;
-renderDmMessage = function (m) {
-    const html = _renderDmMessageBk.apply(this, arguments);
-    if (!m) return html;
-    const me = getAccount();
-    if (me && m.from && m.from.id === me.id) return html;
-    let b = m.booking;
-    if (!b && bkConv && /^l_[a-f0-9]{16}$/.test(String(bkConv.adId || '')) && m.text) {
-        const t = bookingFromText(m.text);
-        if (t) b = { adId: bkConv.adId, from: t.from, to: t.to, unitName: t.unitName };
-    }
-    if (!b) return html;
-    const e = unitEsc;
-    const btn = `<button type="button" class="bk-check" data-bk-ad="${e(b.adId)}" data-bk-unit="${e(b.unit || '')}" data-bk-uname="${e(b.unitName || '')}" data-bk-from="${e(b.from)}" data-bk-to="${e(b.to)}"><i class="fas fa-calendar-check"></i>Проверить даты</button>`;
-    return html.replace(/<\/div><\/div><\/div><\/div>$/, '</div>' + btn + '</div></div></div>');
 };
 
 // ---------- «МОИ ПУБЛИКАЦИИ»: управление календарём ----------
@@ -520,30 +437,21 @@ function pubWinterCall(path, body, btn, okMsg) {
         }).catch(() => { if (btn) { btn.disabled = false; if (btn.type === 'checkbox') btn.checked = !btn.checked; } showToast('Нет связи с сервером'); });
 }
 
-function pubUnitCalendar(adId, uid, req) {
+function pubUnitCalendar(adId, uid) {
     const ad = myAdsAll().find(a => String(a.id) === String(adId));
     if (!ad) return;
-    if (ad.partial) { fetchFullAd(ad.id, (ok) => { if (ok) pubUnitCalendar(adId, uid, req); }); return; }
+    if (ad.partial) { fetchFullAd(ad.id, (ok) => { if (ok) pubUnitCalendar(adId, uid); }); return; }
     const u = uid ? (ad.units || []).find(x => x.id === uid) : null;
     if (uid && !u) return;
     const busy = new Set(u ? u.busy || [] : (ad.main ? ad.main.busy || [] : ad.busy || []));
     const name = u ? u.name : ad.title;
     const photos = ((u ? u.photos : ad.photos) || []).filter(Boolean).slice(0, UNIT_PHOTOS_MAX);
-    // запрос гостя: сколько из его дат уже занято
-    let reqHTML = '';
-    if (req && req.from && req.to) {
-        const days = []; for (let d = req.from; d <= req.to && days.length < 200; d = addDays(d, 1)) days.push(d);
-        const taken = days.filter(d => busy.has(d)).length;
-        const st = taken === 0 ? '<span class="bk-ok">Свободно</span>' : taken === days.length ? '<span class="bk-bad">Все даты заняты</span>' : `<span class="bk-bad">Занято ${taken} из ${days.length} дн.</span>`;
-        reqHTML = `<div class="bk-req"><span>Запрос гостя: <b>${unitEsc(rangeRu(req.from, req.to))}</b></span>${st}</div>`;
-    }
     openSheet(unitEsc(name), `
         ${photos.length ? `<div class="unit-photos">${photos.map((src) => `<img src="${unitEsc(src)}" alt="">`).join('')}</div>` : ''}
-        ${reqHTML}
-        <p class="auth-note" style="margin:0 4px 10px">${req ? 'Даты гостя выделены. Если они не свободны, нажмите «Эти даты заняты», а затем «Сохранить».' : 'Нажмите первую и последнюю дату, например с 1 по 15. Период станет красным, затем нажмите «Эти даты заняты».'}</p>
+        <p class="auth-note" style="margin:0 4px 10px">Нажмите первую и последнюю дату, например с 1 по 15. Период станет красным, затем нажмите «Эти даты заняты».</p>
         <div class="cal" id="pubCal"></div>
         <button type="button" class="act-write unit-save" id="pubCalSave"><i class="fas fa-check"></i><span>Сохранить</span></button>`, (el) => {
-        buildCalendar(el.querySelector('#pubCal'), { busy, edit: true, pick: req && req.from ? { start: req.from, end: req.to } : null });
+        buildCalendar(el.querySelector('#pubCal'), { busy, edit: true });
         const btn = el.querySelector('#pubCalSave');
         btn.onclick = () => {
             btn.disabled = true;
@@ -562,16 +470,6 @@ document.addEventListener('change', (ev) => {
 }, true);
 
 document.addEventListener('click', (ev) => {
-    const bk = ev.target.closest && ev.target.closest('[data-bk-ad]');
-    if (bk) {
-        ev.stopPropagation();
-        const id = bk.dataset.bkAd;
-        if (!myAdsAll().some(a => String(a.id) === id)) { showToast('Это объявление снято с ленты или удалено. Опубликуйте его снова в «Моих публикациях»'); return; }
-        let uid = bk.dataset.bkUnit || '';
-        if (!uid && bk.dataset.bkUname) { const ad = myAdsAll().find(a => String(a.id) === id), u = ad && (ad.units || []).find(x => x.name === bk.dataset.bkUname); if (u) uid = u.id; }
-        pubUnitCalendar(id, uid, { from: bk.dataset.bkFrom, to: bk.dataset.bkTo });
-        return;
-    }
     const cf = ev.target.closest && ev.target.closest('[data-pub-confirm]');
     if (cf) { ev.stopPropagation(); pubWinterCall({ id: cf.dataset.pubConfirm, act: 'confirm' }, {}, cf, 'Спасибо! Объявление остаётся в ленте'); return; }
     const t = ev.target.closest && ev.target.closest('[data-pub-toggle]');
