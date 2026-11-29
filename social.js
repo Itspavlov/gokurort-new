@@ -182,32 +182,6 @@ function handleServerHello(info) {
 // Размещать жильё может любой вошедший; проверка нужна только для значка «Проверен»
 function ensureVerifiedHost(cb) { ensureLogin(cb); }
 
-function openVerifySheet() {
-    openSheet('Только для проверенных хозяев', `
-        <p class="auth-note" style="margin:0 0 12px">Чтобы в «Жилье» не появлялись случайные и мошеннические объявления, размещать их могут только проверенные хозяева. Расскажите о себе — мы свяжемся и подтвердим аккаунт.</p>
-        <label class="field"><span>О себе и жилье</span><textarea id="verNote" rows="3" maxlength="500" placeholder="Что сдаёте, где, как с вами связаться"></textarea></label>
-        <div class="auth-error" id="verError"></div>
-        <button class="primary-btn wide-btn" id="verSend">Подать заявку на проверку</button>`, (el) => {
-        const err = el.querySelector('#verError'), btn = el.querySelector('#verSend');
-        btn.addEventListener('click', async () => {
-            const note = el.querySelector('#verNote').value.trim();
-            if (note.length < 5) { err.textContent = 'Напишите пару слов о себе и жилье'; return; }
-            btn.disabled = true; btn.textContent = 'Отправляю...';
-            try {
-                const res = await fetch(`${SERVER_URL}/api/auth/verify-request`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() },
-                    body: JSON.stringify({ note })
-                });
-                const data = await res.json().catch(() => null);
-                if (res.ok && data && data.ok) { closeSheet(); showToast(data.already ? 'Вы уже проверены. Обновите страницу.' : 'Заявка отправлена. Мы свяжемся с вами.'); return; }
-                err.textContent = (data && data.message) || (res.status === 429 ? 'Слишком часто. Попробуйте позже.' : 'Не удалось отправить');
-            } catch (e) { err.textContent = 'Нет связи с сервером'; }
-            btn.disabled = false; btn.textContent = 'Подать заявку на проверку';
-        });
-    });
-}
-
 // ---------- СОКЕТ: ожидание и запросы с подтверждением ----------
 function whenSocketReady(cb, failCb) {
     connectSocket();

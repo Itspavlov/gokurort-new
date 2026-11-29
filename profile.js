@@ -135,9 +135,9 @@ function closeSheet() {
 // ============================================
 // ---------- ВЕРИФИКАЦИЯ: три вида проверки и статус каждого ----------
 const VERIF_KINDS = [
-    ['housing', 'fa-house', 'Жильё', 'Арендодатели'],
-    ['trips', 'fa-car-side', 'Поездки', 'Водители'],
-    ['services', 'fa-sailboat', 'Развлечения', 'Готовые услуги']
+    ['housing', 'fa-house', 'Жильё', 'Арендодатели', 'Листок на фоне комнаты, которую сдаёте'],
+    ['trips', 'fa-car-side', 'Поездки', 'Водители', 'Листок на фоне вашего автомобиля'],
+    ['services', 'fa-sailboat', 'Развлечения', 'Готовые услуги', 'Листок на фоне катера, джипа или места, где принимаете гостей']
 ];
 function verifyState(acc) {
     return (acc && acc.verifs) || { housing: !!(acc && acc.verified), trips: false, services: false };
@@ -147,21 +147,106 @@ function verifyRowHTML(acc) {
     const vs = verifyState(acc), n = VERIF_KINDS.filter(k => vs[k[0]]).length;
     return `<button type="button" class="pf-row" id="rowVerif" onclick="openVerify()"><i class="fas fa-shield-halved"></i><span>Верификация</span><em class="vf-count${n ? ' ok' : ''}">${n} из ${VERIF_KINDS.length}</em><i class="fas fa-chevron-right pf-go"></i></button>`;
 }
+// Проверка по фото: у аккаунта есть номер из 5 цифр. Человек пишет его на листке, фотографирует листок на фоне
+// жилья, машины или того, что предлагает, и отправляет фото. Номер и статусы заявок приходят с сервера.
+let verifInfo = null;      // { code, verifs, requests: { housing: '' | 'pending' | 'rejected', ... } }
+let verifDraft = null;     // { kind, photo }: фото выбрано, но ещё не отправлено
 function openVerify() {
     const acc = typeof getAccount === 'function' ? getAccount() : null;
     if (!acc) { showToast('Войдите в аккаунт'); return; }
-    const vs = verifyState(acc);
-    const rows = VERIF_KINDS.map(([k, ic, name, sub]) => {
-        const ok = !!vs[k];
-        return `<div class="vf-row${ok ? ' ok' : ''}"><i class="fas ${ic} vf-ic"></i><span class="vf-name"><b>${name}</b><small>${sub}</small></span>${ok ? '<span class="vf-st ok"><i class="fas fa-check"></i>Пройдена</span>' : '<span class="vf-st">Не пройдена</span>'}</div>`;
-    }).join('');
-    openSheet('Верификация', `
-        <div class="vf-body">
-            <p class="vf-text"><span class="vbadge ok"><i class="fas fa-check"></i>Проверен</span> Проверенным пользователям доверяют больше: с ними охотнее заключают сделки, а значок «Проверен» виден на ваших карточках и объявлениях.</p>
-            <p class="vf-privacy"><i class="fas fa-lock"></i>Данные, которые вы передаёте для проверки, мы никому не передаём и нигде не публикуем.</p>
+    verifDraft = null;
+    openSheet('Верификация', '<div class="vf-body" id="vfBody"><p class="auth-note">Загружаю…</p></div>', (el) => { verifLoad(el.querySelector('#vfBody')); });
+}
+async function verifLoad(box) {
+    if (!box) return;
+    try {
+        const res = await fetch(`${SERVER_URL}/api/verify`, { headers: { Authorization: 'Bearer ' + getToken() } });
+        const d = await res.json().catch(() => null);
+        if (!res.ok || !d || !d.ok) throw new Error('verify');
+        verifInfo = d;
+        // статусы на сервере свежее сохранённых на устройстве: значок в профиле обновляется сразу
+        const acc = getAccount();
+        if (acc && d.verifs && JSON.stringify(verifyState(acc)) !== JSON.stringify(d.verifs)) {
+            try { localStorage.setItem('tell-account', JSON.stringify({ ...acc, verified: !!d.verifs.housing, verifs: d.verifs })); } catch (e) {}
+            const cnt = document.querySelector('#rowVerif .vf-count'), n = VERIF_KINDS.filter(k => d.verifs[k[0]]).length;
+            if (cnt) { cnt.textContent = `${n} из ${VERIF_KINDS.length}`; cnt.classList.toggle('ok', n > 0); }
+        }
+        verifPaint(box);
+    } catch (e) {
+        box.innerHTML = '<p class="auth-note">Не удалось загрузить. Проверьте интернет и откройте это окно ещё раз.</p>';
+    }
+}
+function verifPaint(box) {
+    if (!box || !verifInfo) return;
+    const d = verifInfo, vs = d.verifs || {}, rq = d.requests || {}, e = escapeHtml;
+    if (verifDraft) {
+        const k = VERIF_KINDS.find(x => x[0] === verifDraft.kind) || VERIF_KINDS[0];
+        box.innerHTML = `
+            <p class="vf-text">Проверьте фото: номер <b>${e(d.code)}</b> на листке читается, и видно, где сделан снимок.</p>
+            <img class="vf-shot" src="${verifDraft.photo}" alt="Фото для проверки">
+            <p class="vf-hint"><i class="fas ${k[1]}"></i><span>${k[4]}</span></p>
+            <div class="auth-error" id="vfErr"></div>
+            <button type="button" class="primary-btn wide-btn" id="vfSend">Отправить на проверку</button>
+            <button type="button" class="ghost-btn wide-btn" id="vfOther">Выбрать другое фото</button>
+            <input type="file" id="vfFile" accept="image/*" hidden>`;
+    } else {
+        const rows = VERIF_KINDS.map(([k, ic, name, sub, bg]) => {
+            const ok = !!vs[k], st = ok ? '' : rq[k];
+            const right = ok ? '<span class="vf-st ok"><i class="fas fa-check"></i>Пройдена</span>'
+                : st === 'pending' ? '<span class="vf-st wait"><i class="fas fa-clock"></i>На проверке</span>'
+                : `<button type="button" class="vf-go" data-vf="${k}">${st === 'rejected' ? 'Новое фото' : 'Отправить фото'}</button>`;
+            return `<div class="vf-row${ok ? ' ok' : ''}"><i class="fas ${ic} vf-ic"></i><span class="vf-name"><b>${name}</b>${st === 'rejected' ? '<em class="vf-no">Не подошло: пришлите новое фото</em>' : ''}<small>${ok ? sub : bg}</small></span>${right}</div>`;
+        }).join('');
+        box.innerHTML = `
+            <p class="vf-text"><span class="vbadge ok"><i class="fas fa-check"></i>Проверен</span> Проверенным пользователям доверяют больше, а их карточки публикуются сразу, без ожидания модератора.</p>
+            <div class="vf-code"><small>Номер вашего аккаунта</small><b>${e(d.code)}</b></div>
+            <ol class="vf-steps">
+                <li>Напишите этот номер на листке бумаги.</li>
+                <li>Сфотографируйте листок на фоне того, что предлагаете: комнаты, автомобиля или катера.</li>
+                <li>Отправьте фото. Модератор сверит номер, и на ваших карточках появится значок «Проверен».</li>
+            </ol>
             <div class="vf-list">${rows}</div>
-            <p class="vf-soon">Как пройти проверку, расскажем здесь же: способ скоро появится.</p>
-        </div>`);
+            <p class="vf-privacy"><i class="fas fa-lock"></i>Фото видит только модератор. После проверки оно удаляется.</p>
+            <input type="file" id="vfFile" accept="image/*" hidden>`;
+    }
+    const file = box.querySelector('#vfFile');
+    let kind = verifDraft ? verifDraft.kind : '';
+    box.querySelectorAll('[data-vf]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.vf; file.value = ''; file.click(); }));
+    const other = box.querySelector('#vfOther');
+    if (other) other.addEventListener('click', () => { file.value = ''; file.click(); });
+    file.addEventListener('change', async () => {
+        const f = file.files && file.files[0];
+        if (!f || !kind) return;
+        try {
+            // сервер принимает фото до 450 КБ: уменьшаем, пока не поместится
+            let photo = '';
+            for (const [side, q] of [[1280, 0.8], [1100, 0.72], [900, 0.66], [760, 0.6]]) { photo = await fileToDataURL(f, side, q); if (photo.length <= 590000) break; }
+            if (!photo || photo.length > 590000) { showToast('Фото слишком большое. Попробуйте другое'); return; }
+            verifDraft = { kind, photo };
+            verifPaint(box);
+        } catch (err) { showToast('Не удалось открыть фото'); }
+    });
+    const send = box.querySelector('#vfSend');
+    if (send) send.addEventListener('click', async () => {
+        const err = box.querySelector('#vfErr');
+        send.disabled = true; send.textContent = 'Отправляю…';
+        try {
+            const res = await fetch(`${SERVER_URL}/api/verify`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() },
+                body: JSON.stringify({ kind: verifDraft.kind, photo: verifDraft.photo })
+            });
+            const r = await res.json().catch(() => null);
+            if (res.ok && r && r.ok) {
+                verifInfo = { ...verifInfo, requests: r.requests || verifInfo.requests };
+                verifDraft = null;
+                verifPaint(box);
+                showToast(r.already ? 'Эта проверка уже пройдена' : 'Фото отправлено. Сообщим, когда модератор проверит');
+                return;
+            }
+            err.textContent = (r && r.message) || (res.status === 429 ? 'Слишком часто. Попробуйте позже.' : res.status === 401 ? 'Сессия истекла. Войдите снова.' : 'Не удалось отправить. Попробуйте ещё раз.');
+        } catch (e2) { err.textContent = 'Нет связи с сервером'; }
+        send.disabled = false; send.textContent = 'Отправить на проверку';
+    });
 }
 window.openVerify = openVerify;
 
@@ -376,7 +461,7 @@ function openAdForm(editId) {
                 <div class="form-h">Фото</div>
                 <div class="photo-grid" id="fmPhotos"></div>
                 <input type="file" id="fmFile" accept="image/*" multiple hidden>
-                <div class="form-hint">До 8 фото. Первое станет обложкой.</div>
+                <div class="form-hint">До 6 фото. Первое станет обложкой.</div>
             </div>
 
             <div class="form-block">
@@ -480,9 +565,9 @@ function wireAdForm(screen) {
 
     const file = screen.querySelector('#fmFile');
     file.onchange = async () => {
-        const room = 8 - formState.photos.length;
+        const room = 6 - formState.photos.length;   // сервер хранит до 6 фото объявления
         const picked = [...file.files].slice(0, Math.max(0, room));
-        if (!picked.length) { showToast('Можно загрузить не больше 8 фото'); file.value = ''; return; }
+        if (!picked.length) { showToast('Можно загрузить не больше 6 фото'); file.value = ''; return; }
         showToast('Загружаю фото…');
         for (const f of picked) {
             try { formState.photos.push(await fileToDataURL(f, 1000, 0.72)); } catch (err) { /* пропускаем битый файл */ }
@@ -535,7 +620,7 @@ function renderFormPhotos() {
             <img src="${src}" alt="">
             <button type="button" data-del="${i}" aria-label="Убрать фото"><i class="fas fa-xmark"></i></button>
         </div>`).join('') +
-        (formState.photos.length < 8 ? '<button type="button" class="photo-add"><i class="fas fa-camera"></i><span>Добавить</span></button>' : '');
+        (formState.photos.length < 6 ? '<button type="button" class="photo-add"><i class="fas fa-camera"></i><span>Добавить</span></button>' : '');
 }
 
 // ---------- КАРТА ДЛЯ ВЫБОРА МЕСТА ----------
