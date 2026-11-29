@@ -142,11 +142,22 @@
         if (!(m && m.photo && VM_ID_RE.test(String(m.photo.id)))) return _render(m);
         const me = getAccount(), mine = me && m.from && m.from.id === me.id, e = escapeHtml;
         const id = e(String(m.id)), time = formatTime(m.time);
-        const body = `<div class="chat-bubble dm-photo-bubble ${mine ? 'chat-bubble-mine' : ''}"><img class="dm-photo" loading="lazy" alt="Фото" data-src="${e(mediaUrl(m.photo.id))}" src="${e(mediaUrl(m.photo.id))}">${m.text ? `<div class="dm-cap-t">${e(m.text)}</div>` : ''}</div>`;
+        const body = `<div class="chat-bubble dm-photo-bubble ${mine ? 'chat-bubble-mine' : ''}"><img class="dm-photo" loading="lazy" alt="Фото" data-t="${new Date(m.time).getTime() || 0}" data-src="${e(mediaUrl(m.photo.id))}" src="${e(mediaUrl(m.photo.id))}">${m.text ? `<div class="dm-cap-t">${e(m.text)}</div>` : ''}</div>`;
         if (mine) return `<div class="chat-message chat-message-mine" data-id="${id}"><div class="chat-bubble-wrap">${body}<div class="chat-time-mine">${time}${typeof dmTickHTML === 'function' ? ' ' + dmTickHTML(m) : ''}</div></div></div>`;   // галочки «доставлено/прочитано» и на фото
         const nm = (m.from && m.from.name) || '?';
         return `<div class="chat-message" data-id="${id}"><div class="chat-avatar" data-avn="${avEsc(nm)}" style="background:${dmColor(nm)}">${avInner(nm)}</div><div class="chat-bubble-wrap"><div class="chat-bubble-header"><span class="chat-user-name">${e(nm)}</span><span class="chat-time">${time}</span></div>${body}</div></div>`;
     };
+
+    // Фото в переписке хранятся 30 дней. Вместо «битой» картинки показываем понятную подпись.
+    document.addEventListener('error', (ev) => {
+        const img = ev.target;
+        if (!img || img.tagName !== 'IMG' || !img.classList.contains('dm-photo')) return;
+        const old = Date.now() - (Number(img.dataset.t) || Date.now()) > 29 * 86400000;
+        const note = document.createElement('div');
+        note.className = 'dm-photo-gone';
+        note.innerHTML = '<i class="fas fa-image"></i><span>' + (old ? 'Фото удалено: файлы в переписке хранятся 30 дней' : 'Фото не загрузилось. Проверьте интернет') + '</span>';
+        img.replaceWith(note);
+    }, true);
 
     // просмотр фото на весь экран
     document.addEventListener('click', (ev) => {

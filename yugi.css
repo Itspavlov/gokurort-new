@@ -2861,3 +2861,7 @@ html.on-home-top { background-color: var(--hero-top); }
 /* ---------- Единый вид проверки: «Проверен / Не проверен» под именем в карточке развлечения ---------- */
 .sv-t-by small.sv-ver { font-size: 9.5px; font-weight: 700; opacity: .9; white-space: nowrap; }
 .sv-t-by small.sv-ver.ok { color: #7DE3A8; opacity: 1; }
+
+/* ---------- Фото в переписке удалено по сроку хранения ---------- */
+.dm-photo-gone { display: flex; align-items: center; gap: 8px; max-width: min(240px, 62vw); padding: 12px; border-radius: 12px; background: rgba(128, 140, 160, .16); font: 600 12.5px/1.35 var(--font); color: var(--text-secondary); }
+.dm-photo-gone i { flex: none; font-size: 16px; opacity: .7; }

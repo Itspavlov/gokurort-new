@@ -83,7 +83,7 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 В избранное => Add to favorites
 Проверенный хозяин => Verified host
 Не удалось воспроизвести => Could not play
-Файл недоступен => File unavailable
+Запись недоступна. Голосовые и видео хранятся 30 дней => The recording is unavailable. Voice and video messages are kept for 30 days
 Видеокружок: удерживайте кнопку для записи => Video circle: hold the button to record
 Голосовое сообщение: удерживайте кнопку для записи => Voice message: hold the button to record
 Голос и видеокружки => Voice and video circles
@@ -908,4 +908,7 @@ English => English
 Организаторы => Organizers
 Карточку можно поднимать наверх раз в 6 часов. Договариваться можно в личных сообщениях. => You can move a card to the top once every 6 hours. Arrange the details in private messages.
 Нажмите кнопку внизу и добавьте карточку: она появится в ленте раздела. Договариваться можно в личных сообщениях. => Tap the button below and add a card: it will appear in the section feed. Arrange the details in private messages.
+Удерживайте микрофон — запишется голосовое, камеру — видеокружок. Отпустили — отправилось. Смахните влево — отмена, вверх — запись без удержания. Записи и фото в переписке хранятся 30 дней. => Hold the microphone to record a voice message, the camera for a video note. Release to send. Swipe left to cancel, up to record hands-free. Recordings and photos in chats are kept for 30 days.
+Фото удалено: файлы в переписке хранятся 30 дней => Photo deleted: files in chats are kept for 30 days
+Фото не загрузилось. Проверьте интернет => The photo did not load. Check your connection
 `;

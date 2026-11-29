@@ -97,7 +97,7 @@ function togglePlay(el) {
         if (bars) { const n = Math.round(p * bars.length); bars.forEach((b, i) => b.classList.toggle('on', i < n)); }
     };
     media.onended = () => { if (playing === el) stopPlaying(); };
-    media.onerror = () => { showToast('Файл недоступен'); if (playing === el) stopPlaying(); };
+    media.onerror = () => { showToast('Запись недоступна. Голосовые и видео хранятся 30 дней'); if (playing === el) stopPlaying(); };
 }
 document.addEventListener('click', (ev) => { const el = ev.target.closest && ev.target.closest('.vc, .vm'); if (el) togglePlay(el); });
 document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && (ev.target.classList.contains('vc') || ev.target.classList.contains('vm'))) { ev.preventDefault(); togglePlay(ev.target); } });
@@ -140,7 +140,7 @@ function setupInputBar() {
     w.insertBefore(mk('voice', 'fa-microphone', 'Голосовое сообщение: удерживайте кнопку для записи'), sendBtn);
     input.addEventListener('input', syncInputBar);
     syncInputBar();
-    setTimeout(() => runTour('hold', [{ sel: '.rec-btn[data-kind="voice"]', title: 'Голос и видеокружки', text: 'Удерживайте микрофон — запишется голосовое, камеру — видеокружок. Отпустили — отправилось. Смахните влево — отмена, вверх — запись без удержания.' }]), 900);
+    setTimeout(() => runTour('hold', [{ sel: '.rec-btn[data-kind="voice"]', title: 'Голос и видеокружки', text: 'Удерживайте микрофон — запишется голосовое, камеру — видеокружок. Отпустили — отправилось. Смахните влево — отмена, вверх — запись без удержания. Записи и фото в переписке хранятся 30 дней.' }]), 900);
 }
 
 const _openDmChat = openDmChat;
