@@ -63,7 +63,9 @@ function showBanner(opts) {
     const host = bannerHost();
     const key = opts.key || '';
     if (key) host.querySelectorAll('.banner').forEach(b => { if (b.dataset.key === key) { clearTimeout(b._timer); b.remove(); } });
-    while (host.children.length >= 3) dismissBanner(host.firstElementChild);
+    // Лишние баннеры убираем сразу. dismissBanner прячет с анимацией и удаляет элемент только через четверть секунды,
+    // поэтому цикл по нему не заканчивался: четвёртое сообщение подряд намертво подвешивало страницу.
+    while (host.children.length >= 3) { const old = host.firstElementChild; old._gone = true; clearTimeout(old._timer); old.remove(); }
 
     const el = document.createElement('div');
     el.className = 'banner' + (opts.compact ? ' compact' : '');

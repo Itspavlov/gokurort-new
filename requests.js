@@ -322,7 +322,7 @@ function paintRequests() {
     if (msgs._rqSig === sig && !msgs.querySelector('.req-skel')) { updateDockState(); return; }
     msgs._rqSig = sig;
     msgs.querySelectorAll('.req-item').forEach(n => n.remove());
-    const items = shown.map(r => ({ ts: r.created, kind: r.kind === 'offer' ? 'offer' : 'seek', rid: r.id, html: reqCardHTML(r) }));
+    const items = shown.map(r => ({ ts: r.top || r.created, kind: r.kind === 'offer' ? 'offer' : 'seek', rid: r.id, html: reqCardHTML(r) }));
     if (reqSection() === 'services' && typeof serviceFeed !== 'undefined') {
         serviceFeed.forEach(sv => items.push({ ts: sv.updated || sv.created, kind: 'offer', sid: sv.id, tag: sv.tag || 'other', html: serviceFeedHTML(sv) }));
     }
@@ -682,7 +682,7 @@ function openCardSheet(kind, edit, prefill) {
         const tripsOn = section === 'trips', work = section === 'work', salOn = work && kind === 'offer', phoneOn = work || (section === 'trips' && kind === 'offer');
         const cfg = sec[kind], e = escapeHtml, v0 = r || (prefill ? { ...prefill, dateFrom: prefill.dateFrom && prefill.dateFrom >= todayISO() ? prefill.dateFrom : '' } : {});
         openSheet(r ? 'Изменить карточку' : cfg.head, `
-            <p class="auth-note" style="margin:0 4px 12px">Карточка живёт 14 дней. Откликнуться можно только личным сообщением — переписки в разделе нет.</p>
+            <p class="auth-note" style="margin:0 4px 12px">Карточка 7 дней в ленте, раз в сутки её можно поднять наверх. Потом она уходит в «Снято», и её можно опубликовать снова. Откликаются личным сообщением.</p>
             <label class="field"><span>Заголовок</span><input id="cdTitle" maxlength="80" placeholder="${e(cfg.ph)}" value="${e(v0.title || '')}"></label>
             <label class="field"><span>Город или место (необязательно)</span><input id="cdCity" maxlength="60" value="${e(v0.city || (r ? '' : 'Архипо-Осиповка'))}"></label>
             ${sec.date ? `<div class="rq-row"><label class="field"><span>${sec.date}</span><input id="cdDate" type="date" min="${todayISO()}" value="${e(v0.dateFrom || '')}"></label>

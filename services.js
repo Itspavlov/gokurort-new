@@ -24,16 +24,23 @@ const svWait = (sec) => { const h = Math.floor(sec / 3600), m = Math.ceil((sec %
 function serviceCardHTML(s, mine) {
     const e = escapeHtml;
     const thumb = s.thumb ? `<img src="${e(s.thumb)}" alt="" loading="lazy">` : '<i class="fas fa-image"></i>';
+    // свои карточки: срок в ленте как у жилья (7 дней), «Поднять» раз в сутки, снятую можно опубликовать снова
+    const arch = s.status === 'archived';
+    const left = mine && !arch && typeof pubLeft === 'function' ? pubLeft(s) : '';
+    const keep = mine && arch && s.purgeAt ? Math.max(1, Math.ceil((s.purgeAt - Date.now()) / 864e5)) : 0;
+    const life = mine ? `<small class="sv-meta"><span class="ad-status ${arch ? 'old' : 'on'}">${arch ? 'Снято' : 'Активно'}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${keep ? `<span><i class="fas fa-box-archive"></i>Хранится ещё ${keep} дн.</span>` : ''}</small>` : '';
     const act = mine ? `<div class="sv-actions">
+            ${arch ? `<button type="button" class="rp-main" data-sv="repub" data-id="${e(s.id)}"><i class="fas fa-rotate-right"></i> Опубликовать снова</button>` : `<button type="button" data-sv="bump" data-id="${e(s.id)}"><i class="fas fa-arrow-up"></i> Поднять</button>`}
             <button type="button" data-sv="edit" data-id="${e(s.id)}"><i class="fas fa-pen"></i> Изменить</button>
             <button type="button" data-sv="del" data-id="${e(s.id)}" aria-label="Удалить"><i class="fas fa-trash"></i></button></div>` : '';
-    return `<div class="sv-card" data-sid="${e(s.id)}">
+    return `<div class="sv-card${mine && arch ? ' pub-arch' : ''}" data-sid="${e(s.id)}">
         <div class="sv-main" data-sv="view" data-id="${e(s.id)}">
             <div class="sv-thumb">${thumb}${s.photoCount > 1 ? `<em>${s.photoCount}</em>` : ''}</div>
             <div class="sv-info">
                 <b class="sv-title">${e(s.title)}</b>
                 <span class="sv-price">${e(svPrice(s))}</span>
                 <small class="sv-meta"><span>${e(SV_TAGS[s.tag] || '')}</span>${s.city ? `<span><i class="fas fa-location-dot"></i>${e(s.city)}</span>` : ''}</small>
+                ${life}
             </div>
         </div>${act}</div>`;
 }
@@ -554,7 +561,14 @@ function afterServiceChange() {
 function bumpService(id) {
     svApi('/api/services/' + encodeURIComponent(id) + '/bump', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
         if (d && d.ok) { closeSheet(); showToast('Карточка поднята наверх'); afterServiceChange(); return; }
-        showToast(d && d.code === 'BUMP_WAIT' && d.wait ? `Поднять можно раз в 6 часов. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось поднять'));
+        showToast(d && d.code === 'BUMP_WAIT' && d.wait ? `Поднять можно раз в сутки. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось поднять'));
+    }).catch(() => showToast('Нет связи с сервером'));
+}
+// «Опубликовать снова»: снятая карточка возвращается в ленту на 7 дней
+function republishService(id) {
+    svApi('/api/services/' + encodeURIComponent(id) + '/republish', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
+        if (d && d.ok) { closeSheet(); showToast('Карточка снова в ленте на 7 дней'); afterServiceChange(); return; }
+        showToast(d && d.code === 'BUMP_WAIT' && d.wait ? `Опубликовать снова можно раз в сутки. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось опубликовать'));
     }).catch(() => showToast('Нет связи с сервером'));
 }
 function deleteService(id) {
@@ -579,9 +593,9 @@ function openServiceFlow() {
     loginRequired(() => loadMyServices(() => {
         if (!myServices.length) { openServiceEditor(); return; }
         const rows = myServices.slice(0, SV_MAX).map(s => chooserRow(s.thumb, s.title, svPrice(s),
-            `<button type="button" class="rp-main" data-sv="bump" data-id="${escapeHtml(s.id)}">Поднять</button><button type="button" data-sv="edit" data-id="${escapeHtml(s.id)}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('');
+            (s.status === 'archived' ? `<button type="button" class="rp-main" data-sv="repub" data-id="${escapeHtml(s.id)}">Опубликовать снова</button>` : `<button type="button" class="rp-main" data-sv="bump" data-id="${escapeHtml(s.id)}">Поднять</button>`) + `<button type="button" data-sv="edit" data-id="${escapeHtml(s.id)}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('');
         openSheet('Предлагаю развлечение', `
-            <p class="auth-note" style="margin:0 4px 12px">У вас уже есть развлечения. Опубликуйте одну из них заново — она встанет наверх раздела, — или создайте новую.</p>
+            <p class="auth-note" style="margin:0 4px 12px">У вас уже есть развлечения. Поднимите карточку наверх (раз в сутки), опубликуйте снятую снова или создайте новую.</p>
             <div class="rp-list">${rows}</div>
             ${myServices.length < SV_MAX ? '<button type="button" class="primary-btn wide-btn" data-sv="new"><i class="fas fa-plus"></i> Создать новую карточку</button>' : '<p class="auth-note" style="margin:8px 4px 0">Достигнут предел: 10 карточек. Удалите ненужную во вкладке «Мои публикации».</p>'}`);
     }));
@@ -598,7 +612,7 @@ function openCardFlow(kind) {
         window._cardFlow = old;
         const rows = old.map(r => {
             const live = r.status === 'active';
-            return chooserRow('', r.title || 'Без названия', live ? 'Сейчас опубликована' : 'Не активна',
+            return chooserRow('', r.title || 'Без названия', live ? 'Сейчас в ленте' : 'Снята с ленты',
                 live ? `<button type="button" class="rp-main" data-cf="edit" data-id="${escapeHtml(r.id)}">Изменить</button>`
                      : `<button type="button" class="rp-main" data-cf="again" data-id="${escapeHtml(r.id)}">Опубликовать снова</button>`);
         }).join('');
@@ -654,6 +668,7 @@ document.addEventListener('click', (ev) => {
             else svApi('/api/services/' + encodeURIComponent(id)).then(({ d }) => { if (d && d.ok) { closeSheet(); setTimeout(() => openServiceMap(d.service), 60); } });
         }
         else if (act === 'bump') bumpService(id);
+        else if (act === 'repub') republishService(id);
         else if (act === 'del') deleteService(id);
         else if (act === 'write') {
             const s = known();
@@ -668,7 +683,7 @@ document.addEventListener('click', (ev) => {
         closeSheet();
         if (cf.dataset.cf === 'new') openCardSheet(cf.dataset.kind);
         else if (cf.dataset.cf === 'edit' && r) openCardSheet(r.kind, r);
-        else if (cf.dataset.cf === 'again' && r) openCardSheet(r.kind, null, r);
+        else if (cf.dataset.cf === 'again' && r) { if (typeof cardLifeAction === 'function') cardLifeAction(r.id, 'republish'); else openCardSheet(r.kind, null, r); }
         return;
     }
     const b = t.closest('[data-ad-bump]'); if (b) { bumpListing(b.dataset.adBump); return; }

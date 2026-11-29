@@ -626,8 +626,8 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Удалить карточку развлечения? => Delete the activity card?
 Карточка удалена => Card deleted
 Без названия => Untitled
-Сейчас опубликована => Published now
-Не активна => Not active
+Сейчас в ленте => In the feed now
+Снята с ленты => Removed from the feed
 Объявление поднято наверх => Listing moved to the top
 Поиск: катер, джипы, дельфины… => Search: boats, jeeps, dolphins…
 Очистить => Clear
@@ -906,9 +906,13 @@ English => English
 Попробуйте другое слово или закройте поиск, чтобы увидеть все карточки. => Try another word or close the search to see all cards.
 Должность или место => Job title or place
 Организаторы => Organizers
-Карточку можно поднимать наверх раз в 6 часов. Договариваться можно в личных сообщениях. => You can move a card to the top once every 6 hours. Arrange the details in private messages.
+Карточка 7 дней в ленте, раз в сутки её можно поднять наверх. Договариваться можно в личных сообщениях. => A card stays in the feed for 7 days and can be moved to the top once a day. Arrange the details in private messages.
 Нажмите кнопку внизу и добавьте карточку: она появится в ленте раздела. Договариваться можно в личных сообщениях. => Tap the button below and add a card: it will appear in the section feed. Arrange the details in private messages.
 Удерживайте микрофон — запишется голосовое, камеру — видеокружок. Отпустили — отправилось. Смахните влево — отмена, вверх — запись без удержания. Записи и фото в переписке хранятся 30 дней. => Hold the microphone to record a voice message, the camera for a video note. Release to send. Swipe left to cancel, up to record hands-free. Recordings and photos in chats are kept for 30 days.
 Фото удалено: файлы в переписке хранятся 30 дней => Photo deleted: files in chats are kept for 30 days
 Фото не загрузилось. Проверьте интернет => The photo did not load. Check your connection
+Карточка 7 дней в ленте, раз в сутки её можно поднять наверх. Потом она уходит в «Снято», и её можно опубликовать снова. Откликаются личным сообщением. => A card stays in the feed for 7 days and can be moved to the top once a day. Then it goes to “Removed” and can be published again. People reply by private message.
+У вас уже есть развлечения. Поднимите карточку наверх (раз в сутки), опубликуйте снятую снова или создайте новую. => You already have activities. Move a card to the top (once a day), publish a removed one again, or create a new one.
+Карточка снова в ленте на 7 дней => The card is back in the feed for 7 days
+Снято с ленты => Removed from the feed
 `;

@@ -197,6 +197,23 @@ function refreshAllAds(btn) {
         }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
 }
 
+// Карточки «Работы», «Поездок», «Развлечений»: «Поднять» (раз в сутки) и «Опубликовать снова» (новые 7 дней)
+function cardLifeAction(id, act, btn) {
+    if (!id || (act !== 'bump' && act !== 'republish')) return;
+    if (btn) btn.disabled = true;
+    fetch(`${SERVER_URL}/api/requests/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
+        .then(r => r.json()).then(d => {
+            if (d && d.ok) {
+                showToast(act === 'bump' ? 'Карточка поднята наверх' : 'Карточка снова в ленте на 7 дней');
+                if (typeof refreshMyRequests === 'function') refreshMyRequests();
+                return;
+            }
+            if (btn) btn.disabled = false;
+            const wait = d && d.code === 'BUMP_WAIT' && d.wait && typeof svWait === 'function' ? svWait(d.wait) : '';
+            showToast(wait ? `${act === 'bump' ? 'Поднять' : 'Опубликовать снова'} можно раз в сутки. Через ${wait}` : ((d && d.message) || 'Не удалось выполнить'));
+        }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
+}
+
 // «Опубликовать снова»: карточка получает новые 7 дней в ленте и встаёт наверх
 function republishAd(id, btn) {
     if (btn) btn.disabled = true;
@@ -224,15 +241,20 @@ function pubReqCardHTML(r) {
     else if (r.section === 'work' && r.art && typeof artKnown === 'function' && artKnown(r.art) && typeof artSrc === 'function') img = artSrc(r.art);
     const title = r.title || (housing ? 'Запрос на жильё' : 'Без названия');
     const price = r.budget ? (seek && r.section !== 'work' ? 'до ' : '') + Number(r.budget).toLocaleString('ru-RU') + ' ₽' : '';
-    const st = r.status !== 'active' ? ((typeof REQ_STATUS !== 'undefined' && REQ_STATUS[r.status]) || '') : (seek ? 'Ищет' : 'Предлагает');
+    // карточки «Работы», «Поездок», «Развлечений» живут как жильё: 7 дней в ленте, «Поднять» раз в сутки, потом «Снято» на 90 дней
+    const card = !housing;
+    const st = r.status !== 'active' ? (card && r.status === 'expired' ? 'Снято' : ((typeof REQ_STATUS !== 'undefined' && REQ_STATUS[r.status]) || '')) : (seek ? 'Ищет' : 'Предлагает');
     const place = [r.city, housing ? r.district : ''].filter(Boolean).join(', ');
-    const meta = `<span class="req-kind ${r.status !== 'active' ? 'off' : (seek ? 'seek' : 'offer')}">${e(st)}</span>${place ? `<span><i class="fas fa-location-dot"></i>${e(place)}</span>` : ''}`;
+    const left = card && r.status === 'active' ? pubLeft(r) : '';
+    const keep = card && r.status !== 'active' && r.purgeAt ? Math.max(1, Math.ceil((r.purgeAt - Date.now()) / 864e5)) : 0;
+    const meta = `<span class="req-kind ${r.status !== 'active' ? 'off' : (seek ? 'seek' : 'offer')}">${e(st)}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${keep ? `<span><i class="fas fa-box-archive"></i>Хранится ещё ${keep} дн.</span>` : ''}${place ? `<span><i class="fas fa-location-dot"></i>${e(place)}</span>` : ''}`;
     let act = '';
     if (r.status === 'active') {
-        act = (housing ? `<button type="button" data-act="options"><i class="fas fa-house-circle-check"></i> Варианты${r.matchCount ? ': ' + r.matchCount : ''}</button>` : '')
+        act = (housing ? `<button type="button" data-act="options"><i class="fas fa-house-circle-check"></i> Варианты${r.matchCount ? ': ' + r.matchCount : ''}</button>` : `<button type="button" data-act="bump"><i class="fas fa-arrow-up"></i> Поднять</button>`)
             + `<button type="button" data-act="edit"><i class="fas fa-pen"></i> Изменить</button>`
             + (housing ? '' : `<button type="button" data-act="closed">Закрыть</button>`);
     }
+    else if (card) act = `<button type="button" class="rp-main" data-act="republish"><i class="fas fa-rotate-right"></i> Опубликовать снова</button>`;
     else act = `<button type="button" data-act="again"><i class="fas fa-rotate-right"></i> Публиковать снова</button>`;
     act += `<button type="button" class="req-del-btn" data-act="delete" aria-label="Удалить"><i class="fas fa-trash"></i><span hidden>Удалить</span></button>`;
     return pubCardHTML({ img, icon, title, price, meta, actions: act, cls: 'req-card pub-rq', attrs: ` data-rid="${e(r.id)}"` });
@@ -242,7 +264,7 @@ function pubReqListHTML(list) {
     const act = pubActive(list), hist = list.filter(r => r.status !== 'active');
     const row = pubReqCardHTML;
     return (act.length ? '<div class="opt-sec">Активные</div>' + act.map(row).join('') : '')
-        + (hist.length ? '<div class="opt-sec" style="margin-top:8px">История</div>' + hist.slice(0, 15).map(row).join('') : '');
+        + (hist.length ? `<div class="opt-sec" style="margin-top:8px">${hist.some(r => typeof isHousingReq === 'function' && !isHousingReq(r)) ? 'Снято с ленты' : 'История'}</div>` + hist.slice(0, 15).map(row).join('') : '');
 }
 
 function paintPubs() {
@@ -322,6 +344,8 @@ document.addEventListener('click', (ev) => {
         return;
     }
     if (ev.target.closest('#pubReqs')) {
+        const life = ev.target.closest('.pub-rq [data-act="bump"], .pub-rq [data-act="republish"]');
+        if (life) { cardLifeAction(life.closest('.pub-rq').dataset.rid, life.dataset.act, life); return; }
         const again = ev.target.closest('.pub-rq [data-act="again"]');
         if (again) {          // закрытую карточку публикуем заново: форма открывается с прежними данными
             const rr = myReqs.find(x => x.id === again.closest('.pub-rq').dataset.rid);
