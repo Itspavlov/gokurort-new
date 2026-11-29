@@ -4637,15 +4637,27 @@ function spLoadModels() {
   SPC.loading = (window.THREE.GLTFLoader ? Promise.resolve() : spScript(SP_DIR + 'GLTFLoader.js')).then(() => (window.MeshoptDecoder ? 0 : spScript(SP_DIR + 'meshopt_decoder.js'))).then(() => {
     const L = new THREE.GLTFLoader(); L.setMeshoptDecoder(window.MeshoptDecoder);
     const ld = (f) => new Promise((r) => L.load(SP_DIR + f, (g) => r(g.scene), undefined, () => r(null)));
-    return Promise.all(['orbiter.glb', 'et.glb', 'srb.glb', 'eng.glb'].map(ld));
+    return ld('stack_new.glb').then((nw) => nw ? [nw] : Promise.all(['orbiter.glb', 'et.glb', 'srb.glb', 'eng.glb'].map(ld)));
   }).then(([orb, et, srb, eng]) => {
+    if (orb && !et) { SPC.mdl = { nw: orb }; return SPC.mdl; }
     if (!orb || !et || !srb) throw new Error('нет моделей');
     SPC.mdl = { orb, et, srb, eng }; return SPC.mdl;
   }).catch((e) => { console.warn('space models', e); SPC.loading = null; return null; });
   return SPC.loading;
 }
 // связка шаттла в дюймах (как в моделях NASA): бак по центру, ускорители по бокам, орбитер «на спине» бака
+function spMakeStackNew(M, withLights) {
+  const st = new THREE.Group(); st.scale.setScalar(0.0254);
+  const get = (nm) => { let f = null; M.nw.traverse((o) => { if (!f && o.name && o.name.indexOf(nm) === 0 && o.children.length + (o.isMesh ? 1 : 0) > 0 && o.parent) f = o; }); const c = f.clone(); c.position.y += 16; c.rotation.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); return c; };
+  const e = get('et'), sl = get('srbL'), sr = get('srbR'), o = get('orb'); [e, sl, sr, o].forEach((x) => st.add(x));
+  st.traverse((m) => { if (m.isMesh) { m.castShadow = !!withLights; m.receiveShadow = false; if (m.material) m.material.side = THREE.FrontSide; } });
+  const fl = [], mk = (x, y, z, r, len, col) => { const f = spFlame(r, len, col); f.position.set(x, y, z); st.add(f); fl.push(f); return f; };
+  [[430, 86, 0], [345, 70, -70], [345, 70, 70]].forEach(([x, y, z]) => mk(x, y, z, 26, 520, 0));
+  const srbs = [sl, sr]; srbs.forEach((b) => { const f = mk(b.position.x, 92, b.position.z, 62, 1500, 1); f.userData.srb = b; });
+  return { g: st, et: e, srbs, orb: o, fl, nw: true, oc: o.position.clone() };
+}
 function spMakeStack(M, withLights) {
+  if (M.nw) return spMakeStackNew(M, withLights);
   const st = new THREE.Group(); st.scale.setScalar(0.0254);
   const e = new THREE.Group(); e.add(M.et.clone()); e.rotation.z = Math.PI / 2; e.position.set(0, 1076, 0); st.add(e);
   const srbs = [-1, 1].map((s) => { const b = new THREE.Group(); b.add(M.srb.clone()); b.rotation.z = Math.PI / 2; b.position.set(0, 891, s * 250); st.add(b); return b; });
@@ -4748,7 +4760,7 @@ function spUI() {
   u.innerHTML = '<div id="spFade"></div><div id="spInfo" hidden></div><div id="spBig" hidden></div><div id="spBtns"></div><div id="spThr" hidden><b>ТЯГА</b><u>C</u><i></i></div><div id="spSat" hidden></div>';
   (document.getElementById('app') || document.body).appendChild(u);
   const box = u.querySelector('#spBtns'), B = {};
-  [['enter', '🚪 Войти в ракету', 1], ['sit', '💺 Сесть за штурвал', 1], ['stand', '🚶 Встать'], ['exit', '🚪 Выйти'], ['go', '🚀 Старт!', 1], ['view', '🎥 Кабина'], ['moon', '🌙 К Луне'], ['land', '🛬 Сесть на Луну', 1], ['up', '🚀 Взлёт', 1], ['map', '🗺 Карта'], ['scan', '🔭 Сканер'], ['skip', '⏭ Пропустить'], ['stars', '✨ К звёздам'], ['earth', '🌍 К Земле'], ['home', '🏠 Домой']].forEach(([k, t, go]) => {
+  [['enter', '🚪 Войти в ракету', 1], ['sit', '💺 Сесть за штурвал', 1], ['stand', '🚶 Встать'], ['exit', '🚪 Выйти'], ['go', '🚀 Старт!', 1], ['view', '🎥 Кабина'], ['moon', '🌙 К Луне'], ['land', '🛬 Сесть на Луну', 1], ['up', '🚀 Взлёт', 1], ['map', '🗺 Карта'], ['back', '☀ К планетам'], ['scan', '🔭 Сканер'], ['skip', '⏭ Пропустить'], ['stars', '✨ К звёздам'], ['earth', '🌍 К Земле'], ['home', '🏠 Домой']].forEach(([k, t, go]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (go ? ' go' : ''); b.textContent = t; b.hidden = true;
     const fire = () => { const now = performance.now(); if (now - (b._t || 0) < 400) return; b._t = now; try { audio.unlock(); } catch (x) {} spPress(k); };
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fire(); });
@@ -5300,7 +5312,7 @@ function spMoonFrame(dt) {
   if (SPC.ph === 'mland') { const u = Math.min(1, t / 13); y = 700 * Math.pow(1 - u, 2.2); K.fl.forEach((f) => { f.material.uniforms.uA.value = u < 1 ? 0.9 : 0; }); if (u >= 1) { SPC.ph = 'moon'; SPC.t = 0; toast(SPM.env.say, 6000); try { audio.rumble && audio.rumble(0); } catch (e) {} } }
   else if (SPC.ph === 'moon') y = 0;
   else { const u = SPC.t / 10; y = 900 * u * u; K.fl.forEach((f) => { f.material.uniforms.uA.value = 1; }); if (u > 0.85 && !SPM.out) { SPM.out = true; spFade('#000000', 1, 600); setTimeout(() => { SPM.out = false; spBackToOrbitMoon(); }, 650); } }
-  K.g.position.set(0, -5.9 + y, 0);
+  if (K.nw) K.g.position.set(-K.oc.x * 0.0254, -0.4 + y, -K.oc.z * 0.0254); else K.g.position.set(0, -5.9 + y, 0);
   // пыль у самой поверхности — разлетается кольцом и медленно оседает (воздуха нет)
   if (y < 70 && SPC.ph !== 'moon' && Math.random() < dt * 40) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: spPuffTex(), color: 0x9a9690, transparent: true, opacity: 0.7, depthWrite: false })); const a = Math.random() * 6.28;
@@ -5386,7 +5398,7 @@ function spDeepBuild() {
   SPD.bh = [spBlackHole(), spBlackHole()]; SPD.bh.forEach((b) => sc.add(b));
   SPD.pos = new THREE.Vector3(); SPD.q = new THREE.Quaternion();
   const K = spMakeStack(SPC.mdl, false); K.g.remove(K.et); K.srbs.forEach((b) => K.g.remove(b)); K.fl.forEach((f) => { if (f.userData.srb) K.g.remove(f); else f.material.uniforms.uA.value = 0.8; });
-  K.g.scale.setScalar(0.0254 * 0.55); const sh = new THREE.Group(); sh.add(K.g); K.g.position.set(-360 * 0.0254 * 0.55, -1000 * 0.0254 * 0.55, 0); sc.add(sh); SPD.ship = sh; SPD.K = K;
+  K.g.scale.setScalar(0.0254 * 0.55); const sh = new THREE.Group(); sh.add(K.g); if (K.nw) K.g.position.set(-K.oc.x * 0.0254 * 0.55, -K.oc.y * 0.0254 * 0.55, -K.oc.z * 0.0254 * 0.55); else K.g.position.set(-360 * 0.0254 * 0.55, -1000 * 0.0254 * 0.55, 0); sc.add(sh); SPD.ship = sh; SPD.K = K;
   const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(0.4, 1, 0.3); sc.add(dl); sc.add(new THREE.AmbientLight(0x8090b0, 0.35));
 }
 function spDeepPlace() {   // галактика впереди, две чёрные дыры по пути
@@ -5403,6 +5415,7 @@ function spWarpStart(fromPeer) {
   toast('Звёзды растягиваются… Впереди — Млечный Путь и чёрные дыры', 3600);
 }
 function spDeepFrame(dt) {
+  if (SOL.mapOn) { solMapFrame(dt); return; }
   const D = SPD, t = (SPC.t += dt), fol = spMpFollowing();
   if (fol) spMpApplyDeep(dt); else spMpStreamDeep(dt);
   if (!fol && spCanCtl() && !(SP3.view === 'cock' && SPC.cab && SPC.cab.seat < 0) && (input.x || input.y) && (Math.abs(input.x) > 0.05 || Math.abs(input.y) > 0.05)) { D.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(input.x || 0) * 0.7 * dt)); D.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (input.y || 0) * 0.55 * dt)); }
@@ -5461,7 +5474,7 @@ function spDeepFrame(dt) {
   R.autoClear = ac;
   const U = spUI(); if ((SPC.hudT = (SPC.hudT || 0) - 1) <= 0) { SPC.hudT = 6; U.info.textContent = 'Скорость: ' + (D.v > 100 ? '×' + Math.round(D.v / 10) + ' скоростей света' : spFmt(D.v * 300) + ' км/с') + '\nДо галактики: ' + spFmt(dist * 3) + ' св. лет\nРычаг вверх до упора — свет'; }
   U.info.hidden = false; U.thr.hidden = false; U.knob.style.bottom = (8 + SPC.thr * (U.thr.clientHeight - 50)) + 'px';
-  spShow((SP3.view === 'cock' ? spCabButtons() : []).concat(['view', 'home'])); U.B.view.textContent = SP3.view === 'cock' ? '🎥 Снаружи' : '🎥 Кабина';
+  spShow((SP3.view === 'cock' ? spCabButtons() : []).concat(['view', SOL.built ? 'map' : '', 'back', 'home'])); U.B.view.textContent = SP3.view === 'cock' ? '🎥 Снаружи' : '🎥 Кабина';
   try { audio.rumble && audio.rumble(Math.min(0.7, D.v / 9000)); } catch (e) {}
 }
 
@@ -5476,6 +5489,7 @@ function spPress(k) {
   if (k === 'moon') { SP3.ap = 'moon'; SP3.apMsg = 'Луна прямо под нами 🌙 Можно садиться'; toast('Автопилот: курс на Луну 🌙', 2200); return; }
   if (k === 'earth') { SP3.ap = 'earth'; SP3.apMsg = 'Земля перед тобой 🌍'; toast('Автопилот: к Земле 🌍', 2200); return; }
   if (k === 'map') { solMapOpen(); return; }
+  if (k === 'back') { spMpEv('back'); spWarpBack(); return; }
   if (k === 'scan') { GAL.scan = !GAL.scan; toast(GAL.scan ? 'Сканер: наведи центр экрана на планету' : 'Сканер выключен', 2200); return; }
   if (k === 'skip') { if (SP3.ap && SP3.ap.T) SP3.ap.t = SP3.ap.T; return; }
   if (k === 'land') { if (SOL.built) solLand(); else spMoonLand('moon'); return; }
@@ -5484,6 +5498,7 @@ function spPress(k) {
   if (k === 'home') { spMpEv('home'); spHome(); }
 }
 function spHome() {
+  SPC.ign.b = [0, 0, 0, 0];
   spFade('#000000', 1, 600);
   setTimeout(() => {
     SPC.on3 = false; SPC.st = 'none'; SPC.ph = 'idle'; SPC.whiteOut = false; SP3.srbSep = SP3.etSep = false; SP3.ap = null;
@@ -5535,35 +5550,23 @@ function spCabinBuild() {
   // пол, стены, потолок (окна — пустые проёмы: за ними видно небо или космос)
   box(3.4, 0.05, 4.8, floorM, 0, -0.025, 0.95);
   [-1.7, 1.7].forEach((x) => { box(0.08, 1.12, 4.6, wall, x, 0.56, 1.05); box(0.08, 0.4, 4.6, wall, x, 2.0, 1.05); box(0.08, 0.72, 3.2, wall, x, 1.47, 1.75); box(0.1, 0.72, 0.1, mid, x, 1.47, -0.5); });   // боковые окна у кресел
-  box(3.4, 1.12, 0.08, wall, 0, 0.56, -1.2);                     // под окнами
-  box(3.4, 0.5, 0.08, wall, 0, 2.05, -1.15);                     // над окнами
   box(3.4, 2.2, 0.08, wall, 0, 1.1, 3.35);                       // задняя стена с дверью
   box(0.9, 1.85, 0.03, M(0x8f96a0), 1.1, 0.93, 3.3);             // дверь-люк
   box(1.5, 0.9, 0.5, mid, -0.9, 0.45, 3.05); box(1.5, 0.05, 0.5, blue, -0.9, 0.92, 3.05);   // шкаф-стойка сзади
   // стойки окон и боковые окна
-  [-1.7, -0.85, 0, 0.85, 1.7].forEach((x) => box(x === 0 ? 0.12 : 0.1, 0.72, 0.1, mid, x, 1.47, -1.17));
 
   // потолок с оверхед-панелью (подсвеченные кнопки) и голубые светодиодные полосы
   box(3.4, 0.06, 4.6, wall, 0, 2.2, 1.1);
-  const ov = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.5), new THREE.MeshBasicMaterial({ map: spLitPanel(768, 896, 4, 7, '#5ab8ff') }));
-  ov.rotation.x = Math.PI / 2 + 0.25; ov.position.set(0, 2.08, -0.35); sc.add(ov);
   box(0.03, 0.03, 4.2, led, -0.78, 2.15, 1.1); box(0.03, 0.03, 4.2, led, 0.78, 2.15, 1.1);
-  box(3.2, 0.025, 0.025, led, 0, 1.86, -1.12);
   box(0.03, 0.02, 3.8, amber, -1.1, 0.02, 1.2); box(0.03, 0.02, 3.8, amber, 1.1, 0.02, 1.2);
   // козырёк и приборная доска с экранами
-  box(3.0, 0.08, 0.36, dark, 0, 1.12, -1.0);
-  const glc = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.14), new THREE.MeshBasicMaterial({ map: spLitPanel(1024, 96, 8, 1, '#ffb347') })); glc.position.set(0, 1.12, -0.815); sc.add(glc);
   const pc = document.createElement('canvas'); pc.width = 1536; pc.height = 640; const pt = new THREE.CanvasTexture(pc); pt.anisotropy = 4;
-  const dash = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.62), new THREE.MeshBasicMaterial({ map: pt })); dash.position.set(0, 0.8, -1.02); dash.rotation.x = -0.18; sc.add(dash);
-  box(2.6, 0.9, 0.3, dark, 0, 0.45, -1.05);
   // центральный пульт: экраны, рычаги тяги
-  box(0.5, 0.72, 1.05, mid, 0, 0.36, -0.45);
-  const ped = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 1.0), new THREE.MeshBasicMaterial({ map: spLitPanel(256, 512, 2, 6, '#5ab8ff') })); ped.rotation.x = -Math.PI / 2 + 0.12; ped.position.set(0, 0.735, -0.45); sc.add(ped);
-  const levers = new THREE.Group(); levers.position.set(0, 0.76, -0.62); sc.add(levers);
+  const levers = new THREE.Group(); levers.position.set(0, 0.76, -0.62); levers.visible = false; sc.add(levers);
   [-0.07, 0.07].forEach((x) => { const a = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.03), M(0x9aa0a8)); a.position.set(x, 0.08, 0); levers.add(a); const hh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.07), M(0xe8e8e8)); hh.position.set(x, 0.17, 0); levers.add(hh); });
   // штурвалы
   const yokes = [-0.65, 0.65].map((x) => {
-    const y = new THREE.Group(); y.position.set(x, 0, -0.78); sc.add(y);
+    const y = new THREE.Group(); y.position.set(x, 0, -0.78); y.visible = false; sc.add(y);
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.72, 0.1), M(0xd5d8dd)); col.position.y = 0.36; y.add(col);
     const h = new THREE.Group(); h.position.set(0, 0.78, 0.06); y.add(h);
     h.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.05), dark), {}));
@@ -5573,29 +5576,33 @@ function spCabinBuild() {
   });
   // два кресла (синяя ткань, серые подлокотники)
   const seats = [-0.65, 0.65].map((x) => {
-    const s = new THREE.Group(); s.position.set(x, 0, 0.28); sc.add(s);
+    const s = new THREE.Group(); s.position.set(x, 0, 0.28); s.visible = false; sc.add(s);
     const p = (w, h, d, m, X, Y, Z, rx) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(X, Y, Z); o.rotation.x = rx || 0; s.add(o); };
     p(0.5, 0.35, 0.5, mid, 0, 0.18, 0); p(0.54, 0.12, 0.56, blue, 0, 0.42, 0);
     p(0.5, 0.62, 0.12, blue, 0, 0.78, 0.26, -0.12); p(0.3, 0.2, 0.11, blue, 0, 1.2, 0.31, -0.12);
     p(0.08, 0.1, 0.48, wall, -0.3, 0.6, 0.02); p(0.08, 0.1, 0.48, wall, 0.3, 0.6, 0.02);
     return s;
   });
+  // передняя стена — настоящее фото лётной палубы; стёкла вырезаны, за ними космос
+  const wallMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }); const wallPl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2), wallMat); wallPl.position.set(0, 1.1, -1.17); sc.add(wallPl);
+  spTex(SPC.lite ? 'cab_front_m.webp' : 'cab_front.webp', true).then((t) => { if (t) { wallMat.map = t; wallMat.needsUpdate = true; } });
+  const LP = spLaunchPanel(sc);
   // за окнами на старте — небо
   const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const sg = skyC.getContext('2d'), gr = sg.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2f6fd6'); gr.addColorStop(0.55, '#8cc4f2'); gr.addColorStop(1, '#e9f4ff'); sg.fillStyle = gr; sg.fillRect(0, 0, 4, 256);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 24, 12), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(skyC), side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -5; sc.add(sky);
-  SPC.cab = { sc: sc0, G: sc, cam, pc, pt, g: pc.getContext('2d'), levers, yokes, seats, sky, tUp: 0, hp: new THREE.Vector3(1.0, 0, 2.6), yaw: Math.PI, seat: -1, cp: new THREE.Vector3(0, 2.0, 3.2), cl: new THREE.Vector3(0, 1.1, -0.5) };
+  SPC.cab = { LP, sc: sc0, G: sc, cam, pc, pt, g: pc.getContext('2d'), levers, yokes, seats, sky, tUp: 0, hp: new THREE.Vector3(1.0, 0, 2.6), yaw: Math.PI, seat: -1, cp: new THREE.Vector3(0, 2.0, 3.2), cl: new THREE.Vector3(0, 1.1, -0.5) };
   return SPC.cab;
 }
 // стены салона: где можно стоять
 function spCabFree(x, z) {
   if (x < -1.45 || x > 1.45 || z < -0.62 || z > 3.05) return false;
   if (x < -0.05 && z > 2.6) return false;                                        // шкаф
-  if (Math.abs(x) < 0.32 && z < 0.12) return false;                              // центральный пульт
-  for (const sx of [-0.65, 0.65]) if (Math.abs(x - sx) < 0.33 && Math.abs(z - 0.28) < 0.36) return false;   // кресла
+  if (Math.abs(x) < 0.5 && z < -0.25) return false;                              // центральный пульт
+  if (Math.abs(Math.abs(x) - 1.0) < 0.4 && z < -0.3) return false;               // кресла (на фото)
   return true;
 }
 
-const SP_SEATX = [-0.65, 0.65];
+const SP_SEATX = [-1.0, 1.0], SP_SEATZ = -0.92;
 function spCabEnter() {
   const C = spCabinBuild(); SPC.st = 'cabin'; SPC.ph = 'cabin'; SPC.on3 = true; SPC.uiOn = false; S.busy = true; S.udance = null; S.clip = null;
   document.body.classList.add('sp-on'); scene.remove(hero.root); C.sc.add(hero.root); hero.root.visible = true;
@@ -5612,7 +5619,7 @@ function spCabLeave() {   // героиня снова на площадке т�
 // героиня в салоне: ходьба джойстиком или посадка в кресле
 function spCabHero(dt, canWalk) {
   const C = SPC.cab, hp = C.hp;
-  if (C.seat >= 0) { hp.set(SP_SEATX[C.seat], 0.02, 0.3); C.yaw = Math.PI; S.mode = 'sit'; S.clipRate = 0; }
+  if (C.seat >= 0) { hp.set(SP_SEATX[C.seat], 0.02, SP_SEATZ); C.yaw = Math.PI; S.mode = 'sit'; S.clipRate = 0; }
   else {
     const mag = canWalk ? Math.min(1, Math.hypot(input.x || 0, input.y || 0)) : 0;
     if (mag > 0.12) {
@@ -5629,10 +5636,13 @@ function spCabHero(dt, canWalk) {
   hero.root.rotation.y = lerpAngle(hero.root.rotation.y, C.yaw, 1 - Math.exp(-10 * dt));
   if (hero.rigged) animateRigged(hero, dt, S);
   // камера: стоя — от задней стены на весь салон; сидя — из-за кресел, как на фото
-  const tp = C.seat >= 0 ? new THREE.Vector3(0, 1.82, 2.0) : new THREE.Vector3(hp.x * 0.35, 2.0, Math.min(3.2, hp.z + 2.3));
-  const tl = C.seat >= 0 ? new THREE.Vector3(0, 1.12, -1.2) : new THREE.Vector3(hp.x * 0.6, 1.15, hp.z - 1.6);
+  const tp = C.seat >= 0 ? new THREE.Vector3(hp.x * 0.5, 1.55, 1.35) : new THREE.Vector3(hp.x * 0.35, 2.0, Math.min(3.2, hp.z + 2.3));
+  const tl = C.seat >= 0 ? new THREE.Vector3(0, 1.0, -1.2) : new THREE.Vector3(hp.x * 0.6, 1.15, hp.z - 1.6);
   const k = 1 - Math.exp(-4 * dt); C.cp.lerp(tp, k); C.cl.lerp(tl, k);
-  C.cam.position.copy(SP_CAB).add(C.cp); C.cam.lookAt(SP_CAB.clone().add(C.cl));
+  // обзор: тянешь по экрану — камера поворачивается на месте (стоя — вокруг героя)
+  const lk = C.cl.clone().sub(C.cp), yw = Math.max(-1.9, Math.min(1.9, -SPC.oy)), pt2 = Math.max(-0.9, Math.min(0.9, SPC.op));
+  lk.applyAxisAngle(new THREE.Vector3(0, 1, 0), yw); const rt = new THREE.Vector3().crossVectors(lk, new THREE.Vector3(0, 1, 0)).normalize(); lk.applyAxisAngle(rt, -pt2);
+  C.cam.position.copy(SP_CAB).add(C.cp); C.cam.lookAt(SP_CAB.clone().add(C.cp).add(lk));
   const steer = C.seat >= 0 && spCanCtl() ? 1 : 0;
   C.yokes.forEach((y) => { y.rotation.z += ((-(input.x || 0)) * 0.5 * steer - y.rotation.z) * 0.25; y.position.z += ((0.06 - (input.y || 0) * 0.05 * steer) - y.position.z) * 0.25; });
   C.levers.position.z = -0.4 - (SPC.thr || 0) * 0.3;
@@ -5641,15 +5651,15 @@ function spCabHero(dt, canWalk) {
 function spCabButtons(extra) {
   const C = SPC.cab, hp = C.hp, L = (extra || []).slice();
   if (C.seat >= 0) L.push('stand');
-  else if (SP_SEATX.some((x) => Math.hypot(hp.x - x, hp.z - 0.3) < 0.95)) L.push('sit');
+  else if (SP_SEATX.some((x) => Math.hypot(hp.x - x, hp.z - SP_SEATZ) < 1.25)) L.push('sit');
   return L;
 }
 function spCabFrame(dt) {   // на земле, до старта
-  const C = SPC.cab; C.sky.visible = true; spCabHero(dt, true);
+  const C = SPC.cab; C.sky.visible = true; spCabHero(dt, true); spLpFrame(dt);
   const asp = (app.clientWidth || 360) / (app.clientHeight || 640); C.cam.aspect = asp; C.cam.fov = asp < 1 ? 78 : 62; C.cam.updateProjectionMatrix();
   renderer.autoClear = true; renderer.render(C.sc, C.cam);
-  const L = spCabButtons(C.seat >= 0 ? ['go'] : []); if (C.seat < 0 && C.hp.z > 2.3 && C.hp.x > 0.4) L.push('exit'); spShow(L);
-  const U = spUI(); U.info.hidden = true; U.thr.hidden = true;
+  const L = spCabButtons([]); if (C.seat < 0 && C.hp.z > 2.3 && C.hp.x > 0.4) L.push('exit'); spShow(L);
+  const U = spUI(); U.info.hidden = C.seat < 0; U.info.textContent = 'Запуск: нажми на панели\n1 → 2 → СТАРТ → ПУСК'; U.thr.hidden = true;
 }
 
 
@@ -5690,6 +5700,8 @@ function spMpRecv(a, d) {
     else if (e === 'land' && SPC.ph === 'cruise') spMoonLand(String(d[1] || 'moon'), true);
     else if (e === 'up' && SPC.ph === 'moon') spMoonUp();
     else if (e === 'warp' && SPC.ph === 'cruise') spWarpStart(true);
+    else if (e === 'back' && SPC.ph === 'deep') spWarpBack();
+    else if (e === 'ign') spLpApply(+d[1]);
     else if (e === 'jump' && SPC.ph === 'cruise') { const lv = +String(d[1]).slice(-1), k = String(d[1]).slice(0, -1), dd = (lv === 1 ? GAL_MW : GAL_UN).find((x) => x.k === k); if (dd) { GAL.dest = dd; GAL.destLv = lv; spBig(''); spWarpStart(true); setTimeout(() => galArrive(dd), 3600); } }
     else if (e === 'home' && SPC.on3 | SPC.st === 'launch' | SPC.st === 'cabin') spHome();
   }
@@ -5734,7 +5746,74 @@ function spMpTick(dt) {
   if (SPMP.peerIn && !spMyIn() && vendor.root.visible) { vendor.root.visible = false; SPMP.hid = true; }
   else if (!SPMP.peerIn && SPMP.hid && !spMyIn()) spMpVendorRestore();
 }
-try { window.SPMP = SPMP; window.spMpRecv = spMpRecv; window.spCanCtl = spCanCtl; window.spMpFollowing = spMpFollowing; } catch (e) {}
+try { window.SPMP = SPMP; window.spMpRecv = spMpRecv; window.spCanCtl = spCanCtl; window.spMpFollowing = spMpFollowing; window.spLpTap = spLpTap; window.spWarpBack = spWarpBack; } catch (e) {}
+
+// ================= ПУЛЬТ ЗАПУСКА: 4 кнопки на приборной панели (1 → 2 → СТАРТ → ПУСК) =================
+SPC.ign = { b: [0, 0, 0, 0] };
+function spLaunchPanel(sc) {
+  const g = new THREE.Group(); g.position.set(0, 0.7, -1.06); g.rotation.x = -0.72; sc.add(g);
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 340; const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, 340); gr.addColorStop(0, '#9aa0a8'); gr.addColorStop(1, '#6c7279'); x.fillStyle = gr; x.fillRect(0, 0, 1024, 340);
+  x.strokeStyle = '#3a3f46'; x.lineWidth = 6; x.strokeRect(5, 5, 1014, 330);
+  for (let i = 0; i < 1024; i += 40) { x.fillStyle = (i / 40) % 2 ? '#f2c230' : '#1b1d21'; x.beginPath(); x.moveTo(i, 318); x.lineTo(i + 40, 318); x.lineTo(i + 20, 334); x.lineTo(i - 20, 334); x.fill(); }
+  x.fillStyle = '#16191d'; x.font = 'bold 26px Arial'; x.textAlign = 'center';
+  ['ДВИГАТЕЛЬ 1', 'ДВИГАТЕЛЬ 2', 'СТАРТ', 'ПУСК'].forEach((t, i) => { const px = 128 + i * 256; x.fillText(t, px, 52); x.font = 'bold 20px Arial'; x.fillStyle = '#2a2f36'; x.fillText(['ENG 1 START', 'ENG 2 START', 'SEQ START', 'LAUNCH'][i], px, 298); x.font = 'bold 26px Arial'; x.fillStyle = '#16191d'; });
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.34, 0.04), [0, 1, 2, 3, 4, 5].map((i) => i === 4 ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshLambertMaterial({ color: 0x555b62 }))); g.add(plate);
+  const caps = [], leds = [], caps0 = [0xc8321e, 0xc8321e, 0xe5b422, 0x2a9d4c];
+  for (let i = 0; i < 4; i++) {
+    const px = (i - 1.5) * 0.25, ring = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.09, 0.03, 28), new THREE.MeshLambertMaterial({ color: 0x23272c })); ring.rotation.x = Math.PI / 2; ring.position.set(px, -0.01, 0.03); g.add(ring);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.07, 0.04, 28), new THREE.MeshLambertMaterial({ color: caps0[i], emissive: 0x000000 })); cap.rotation.x = Math.PI / 2; cap.position.set(px, -0.01, 0.06); g.add(cap); caps.push(cap);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), new THREE.MeshBasicMaterial({ color: 0x551111 })); led.position.set(px, 0.115, 0.03); g.add(led); leds.push(led);
+  }
+  return { g, caps, leds, caps0, press: [0, 0, 0, 0] };
+}
+function spLpApply(i) {
+  const I = SPC.ign.b; i |= 0; if (i < 0 || i > 3) return;
+  I[i] = 1; const C = SPC.cab; if (C && C.LP) C.LP.press[i] = 0.25;
+  try { audio.rumble && audio.rumble([0.15, 0.3, 0.45, 0.8][i]); setTimeout(() => { if (SPC.st !== 'launch') try { audio.rumble(i === 3 ? 0.8 : 0.05); } catch (e) {} }, 900); } catch (e) {}
+}
+function spLpTap(x, y) {
+  const C = SPC.cab; if (!C || !C.LP || SPC.ph !== 'cabin') return false; const LP = C.LP, W = app.clientWidth || 360, H = app.clientHeight || 640;
+  let best = -1, bd = 1e9; const v = new THREE.Vector3(); C.cam.updateMatrixWorld();
+  LP.caps.forEach((cp, i) => { cp.getWorldPosition(v); v.project(C.cam); if (v.z > 1) return; const sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H, d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = i; } });
+  if (best < 0 || bd > Math.max(42, W * 0.07)) return false;
+  if (C.seat < 0) { toast('Сядь в кресло (кнопка «Сесть»), чтобы запускать двигатели', 2600); return true; }
+  if (!spCanCtl()) { toast('Пульт у пилота — партнёр запускает ракету', 2400); return true; }
+  const I = SPC.ign.b;
+  if (best === 0) { if (I[0]) { toast('Двигатель 1 уже работает', 1600); return true; } spLpApply(0); spMpEv('ign', 0); toast('Двигатель 1 запущен ✔ Теперь кнопка 2', 2600); }
+  else if (best === 1) { if (!I[0]) { toast('Сначала запусти двигатель 1', 2000); return true; } if (I[1]) return true; spLpApply(1); spMpEv('ign', 1); toast('Двигатель 2 запущен ✔ Теперь «СТАРТ»', 2600); }
+  else if (best === 2) { if (!I[1]) { toast('Сначала запусти оба двигателя: 1 и 2', 2200); return true; } if (I[2]) return true; spLpApply(2); spMpEv('ign', 2); toast('Системы готовы ✔ Жми «ПУСК»', 2600); }
+  else { if (!I[2]) { toast('Сначала нажми «СТАРТ»', 2000); return true; } spLpApply(3); spMpEv('ign', 3); spMpEv('go'); setTimeout(() => spLaunch(), 450); }
+  return true;
+}
+function spLpFrame(dt) {
+  const C = SPC.cab; if (!C || !C.LP) return; const LP = C.LP, I = SPC.ign.b, now = performance.now() / 1000, nxt = I.indexOf(0);
+  for (let i = 0; i < 4; i++) {
+    LP.press[i] = Math.max(0, LP.press[i] - dt); LP.caps[i].position.z = 0.06 - (LP.press[i] > 0 ? 0.022 : 0) - (I[i] ? 0.008 : 0);
+    const on = I[i], blink = i === nxt && C.seat >= 0 && spCanCtl() && Math.floor(now * 2.5) % 2;
+    LP.leds[i].material.color.setHex(on ? 0x38ff6a : blink ? 0xffb020 : 0x551111);
+    LP.caps[i].material.emissive.setHex(on ? 0x114d22 : blink ? 0x553800 : 0x000000);
+  }
+}
+(() => {
+  let d = null;
+  addEventListener('pointerdown', (e) => { if (SPC.ph === 'cabin' && e.target && e.target.tagName === 'CANVAS') d = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, true);
+  addEventListener('pointerup', (e) => { if (d && e.pointerId === d.id) { const mv = Math.hypot(e.clientX - d.x, e.clientY - d.y); const r = (app.getBoundingClientRect ? app.getBoundingClientRect() : { left: 0, top: 0 }); d = null; if (mv < 10) spLpTap(e.clientX - r.left, e.clientY - r.top); } }, true);
+  addEventListener('pointercancel', () => { d = null; }, true);
+})();
+// ---------- возврат из гиперпрыжка к планетам ----------
+function spWarpBack(then) {
+  spFade('#cfe0ff', 1, 500);
+  setTimeout(() => {
+    if (SOL.mapOn) solMapClose();
+    const n0 = SP3.n0 || new THREE.Vector3(0, 0, 1), pos = n0.clone().multiplyScalar(R_E + 90000);
+    SP3.pos.copy(pos); const toM = SP3.moonPos.clone().sub(pos).normalize(); SP3.q.copy(spBasis(toM, n0)); SP3.v = 0; SPC.thr = 0.1; SP3.ap = null;
+    SPC.ph = 'cruise'; SPC.t = 0; if (GAL.arr) GAL.arr.hidden = true; spBig(''); spFade('#cfe0ff', 0, 900);
+    toast('Вернулись в Солнечную систему ☀️ Открой «Карту» и выбери планету', 3600); try { audio.rumble && audio.rumble(0); } catch (e) {}
+    if (then) setTimeout(() => { try { solFly(then); } catch (e) {} }, 900);
+  }, 560);
+}
 
 // ================= СОЛНЕЧНАЯ СИСТЕМА: Солнце и 8 планет, настоящие орбиты, карта, автопилот, карточки =================
 // Орбиты — кеплеровы элементы JPL (эпоха J2000), положения считаются на сегодняшнюю дату.
@@ -5880,7 +5959,7 @@ function solPlace(cp) {
 }
 // ---------- автопилот: плавный разгон, «прыжок» и торможение у цели за 10–20 секунд ----------
 function solFly(key) {
-  const b = SOL.B[key]; if (!b || SPC.ph !== 'cruise') return;
+  const b = SOL.B[key]; if (!b) return; if (SPC.ph === 'deep') { spWarpBack(key); return; } if (SPC.ph !== 'cruise') return;
   const p0 = SP3.pos.clone(), C = b.pos, a = p0.clone().sub(C).normalize().multiplyScalar(0.55);
   if (key !== 'sun') a.addScaledVector(b.sunDir, 0.85); a.addScaledVector(SOL.north, 0.18).normalize();
   const p1 = C.clone().addScaledVector(a, b.R * b.kEnd), D0 = Math.max(1, p0.distanceTo(p1));
@@ -5990,7 +6069,7 @@ function solMapPick(x, y) {
   for (const k in M.it) { const it = M.it[k]; if (it.sx === undefined || it.hid) continue; const d = Math.hypot(x - r.left - it.sx, y - r.top - it.sy) - (it.sr || 0); if (d < 30 && d < bd) { bd = d; best = k; } }
   if (best) solMapSel(best);
 }
-function solMapOpen() { if (!SOL.built || SPC.ph !== 'cruise') return; if (!SOL.map) solMapBuild(); const M = SOL.map; M.T = solNowT(); SOL.mapOn = true; M.el.hidden = false; spUI().root.classList.add('map'); solMapSel(M.sel); toast('Выбери планету и нажми «Полететь»', 2600); }
+function solMapOpen() { if (!SOL.built || (SPC.ph !== 'cruise' && SPC.ph !== 'deep')) return; if (!SOL.map) solMapBuild(); const M = SOL.map; M.T = solNowT(); SOL.mapOn = true; M.el.hidden = false; spUI().root.classList.add('map'); solMapSel(M.sel); toast('Выбери планету и нажми «Полететь»', 2600); }
 function solMapClose() { SOL.mapOn = false; if (SOL.map) SOL.map.el.hidden = true; spUI().root.classList.remove('map'); }
 function solMapFrame(dt) {
   if (SOL.map.lvl) { galFrame(dt); return; }
