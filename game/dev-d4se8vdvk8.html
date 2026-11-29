@@ -4748,7 +4748,7 @@ function spUI() {
   u.innerHTML = '<div id="spFade"></div><div id="spInfo" hidden></div><div id="spBig" hidden></div><div id="spBtns"></div><div id="spThr" hidden><b>ТЯГА</b><u>C</u><i></i></div><div id="spSat" hidden></div>';
   (document.getElementById('app') || document.body).appendChild(u);
   const box = u.querySelector('#spBtns'), B = {};
-  [['enter', '🚪 Войти в ракету', 1], ['sit', '💺 Сесть за штурвал', 1], ['stand', '🚶 Встать'], ['exit', '🚪 Выйти'], ['go', '🚀 Старт!', 1], ['view', '🎥 Кабина'], ['moon', '🌙 К Луне'], ['land', '🛬 Сесть на Луну', 1], ['up', '🚀 Взлёт', 1], ['stars', '✨ К звёздам'], ['earth', '🌍 К Земле'], ['home', '🏠 Домой']].forEach(([k, t, go]) => {
+  [['enter', '🚪 Войти в ракету', 1], ['sit', '💺 Сесть за штурвал', 1], ['stand', '🚶 Встать'], ['exit', '🚪 Выйти'], ['go', '🚀 Старт!', 1], ['view', '🎥 Кабина'], ['moon', '🌙 К Луне'], ['land', '🛬 Сесть на Луну', 1], ['up', '🚀 Взлёт', 1], ['map', '🗺 Карта'], ['skip', '⏭ Пропустить'], ['stars', '✨ К звёздам'], ['earth', '🌍 К Земле'], ['home', '🏠 Домой']].forEach(([k, t, go]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (go ? ' go' : ''); b.textContent = t; b.hidden = true;
     const fire = () => { const now = performance.now(); if (now - (b._t || 0) < 400) return; b._t = now; try { audio.unlock(); } catch (x) {} spPress(k); };
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fire(); });
@@ -4757,7 +4757,7 @@ function spUI() {
   });
   // рычаг тяги: тянешь вверх — быстрее; в самом верху — скорость света
   const thr = u.querySelector('#spThr'), knob = thr.querySelector('i');
-  const setT = (e) => { const r = thr.getBoundingClientRect(); SPC.thr = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 17) / (r.height - 34))); };
+  const setT = (e) => { if (!spCanCtl()) return; const r = thr.getBoundingClientRect(); SPC.thr = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 17) / (r.height - 34))); };
   thr.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); thr.setPointerCapture(e.pointerId); SPC.thrDrag = true; setT(e); });
   thr.addEventListener('pointermove', (e) => { if (SPC.thrDrag) { e.preventDefault(); setT(e); } });
   thr.addEventListener('pointerup', () => { SPC.thrDrag = false; }); thr.addEventListener('pointercancel', () => { SPC.thrDrag = false; });
@@ -4779,12 +4779,13 @@ function spOrbit(cp, look, up) {   // повернуть точку камеры
   off.applyAxisAngle(u, SPC.oy); const rt = new THREE.Vector3().crossVectors(off, u).normalize(); off.applyAxisAngle(rt, SPC.op);
   return look.clone().add(off);
 }
-function spShow(list) { const U = spUI(); for (const k in U.B) U.B[k].hidden = list.indexOf(k) < 0; }
+function spShow(list) { const U = spUI(); if (!spCanCtl()) list = list.filter((k) => k === 'view' || k === 'sit' || k === 'stand' || k === 'exit' || k === 'enter'); for (const k in U.B) U.B[k].hidden = list.indexOf(k) < 0; }
 function spFade(color, on, ms) { const f = spUI().fade; f.style.transition = 'opacity ' + (ms || 600) + 'ms'; f.style.background = color; f.style.opacity = on ? 1 : 0; }
 function spBig(t) { const b = spUI().big; b.hidden = !t; b.textContent = t || ''; }
 
 // ---------- на земле: подход к площадке и кнопка ----------
 function spGroundTick(dt) {
+  spMpTick(dt);
   if (SPC.st !== 'none' && SPC.st !== 'launch') return;
   const hp = hero.root.position, d = Math.hypot(hp.x - SP_PAD.x, hp.z - SP_PAD.z);
   if (d < 170 && !SPC.mdl && !SPC.loading) spLoadModels().then((M) => { if (M) spBuildPad(); });
@@ -5003,12 +5004,15 @@ const spV3 = () => new THREE.Vector3();
 function spInfo(on) { const U = spUI(); U.info.hidden = !on; U.thr.hidden = !(on && (SPC.ph === 'cruise' || SPC.ph === 'deep')); }
 function spFmt(x) { return x >= 1e6 ? (x / 1e6).toFixed(2) + ' млн' : x >= 1e4 ? Math.round(x).toLocaleString('ru-RU') : x >= 100 ? Math.round(x) + '' : x.toFixed(1); }
 function spSteer(dt, k) {   // джойстик: влево-вправо — рыскание, вверх-вниз — тангаж
+  if (!spCanCtl()) return false;
   const ix = input.x || 0, iy = input.y || 0; if (Math.abs(ix) < 0.05 && Math.abs(iy) < 0.05) return false;
   SP3.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -ix * 0.9 * k * dt));
   SP3.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -iy * 0.7 * k * dt));
   return true;
 }
 function spFrame3(dt) {
+  if (SOL.mapOn) { solMapFrame(dt); return; }
+  SOL.spin += dt;
   const t = (SPC.t += dt), K = SP3.stk, U = spUI();
   const fwd = new THREE.Vector3(0, 1, 0).applyQuaternion(SP3.q), top = new THREE.Vector3(1, 0, 0).applyQuaternion(SP3.q);
   if (K) K.fl.forEach((f) => { f.material.uniforms.uT.value += dt; });
@@ -5026,11 +5030,15 @@ function spFrame3(dt) {
     SP3.pos.copy(SP3.h0).multiplyScalar(R_E + alt);
     const toMoon = SP3.moonPos.clone().sub(SP3.pos).normalize();
     SP3.q.slerp(spBasis(toMoon, SP3.h0), Math.min(1, dt * 0.6)); SP3.v = 7.8 + 3.2 * Math.sin(Math.PI * u);
-    if (u >= 1) { SPC.ph = 'cruise'; SPC.t = 0; SP3.view = 'cock'; SPC.thr = 0.3; spInfo(true); toast('Ты в кабине. Впереди — Луна 🌙 Джойстик — руль, справа — рычаг тяги', 4200); }
+    if (u >= 1) { try { solInit(); } catch (e) { console.error(e); } SPC.ph = 'cruise'; SPC.t = 0; SP3.view = 'cock'; SPC.thr = 0.3; spInfo(true); toast('Ты в кабине. Впереди — Луна 🌙 Джойстик — руль, справа — рычаг тяги', 4200); }
+  } else if (SPC.ph === 'cruise' && spMpFollowing()) {
+    spMpApply(dt); if (SOL.built) spSolNear();
   } else if (SPC.ph === 'cruise') {
+    spMpStream(dt);
     if (!(SP3.view === 'cock' && SPC.cab && SPC.cab.seat < 0)) spSteer(dt, 1);
     const mr = SP3.moonPos.clone().sub(SP3.pos), md = mr.length() - R_M;
-    if (SP3.ap) {
+    if (SP3.ap && typeof SP3.ap === 'object') solAuto(dt, top);
+    else if (SP3.ap) {
       const tgt = SP3.ap === 'moon' ? SP3.moonPos : new THREE.Vector3(), rr = tgt.clone().sub(SP3.pos), dist = rr.length() - (SP3.ap === 'moon' ? R_M + 180 : R_E + 2500);
       SP3.q.slerp(spBasis(rr.normalize(), top), Math.min(1, dt * 1.5));
       SP3.v = Math.max(1.5, Math.min(90000, dist / 5.5));
@@ -5044,6 +5052,7 @@ function spFrame3(dt) {
     // не даём врезаться
     const er = SP3.pos.length(); if (er < R_E + 120) SP3.pos.multiplyScalar((R_E + 120) / er);
     const mm = SP3.pos.clone().sub(SP3.moonPos), ml = mm.length(); if (ml < R_M + 40) SP3.pos.copy(SP3.moonPos).addScaledVector(mm.normalize(), R_M + 40);
+    if (SOL.built) { solCollide(); spSolNear(); }
   }
   // отделённые части: улетают и кувыркаются
   for (let i = SP3.parts.length - 1; i >= 0; i--) {
@@ -5085,8 +5094,7 @@ function spCam3(dt) {
 // ---------- отрисовка: дальний проход (планеты) + ближний (корабль) + кабина ----------
 function spRender3() {
   const cp = SP3.camPos, R = renderer;
-  SP3.earth.position.copy(cp).negate();
-  SP3.moon.position.copy(SP3.moonPos).sub(cp);
+  if (SOL.built) solPlace(cp); else { SP3.earth.position.copy(cp).negate(); SP3.moon.position.copy(SP3.moonPos).sub(cp); }
   SP3.cloudM.rotation.y = (SPC.met || 0) * 0.0006; SP3.eMat.uniforms.uClOff.value = -SP3.cloudM.rotation.y / 6.2832;
   const alt = cp.length() - R_E, mAlt = cp.distanceTo(SP3.moonPos) - R_M;
   SP3.moonGlow.material.opacity = Math.max(0, Math.min(0.55, (mAlt - 15000) / 120000));
@@ -5095,7 +5103,7 @@ function spRender3() {
   SP3.parts.forEach((p) => p.g.position.copy(p.wpos).sub(cp));
   const asp = (app.clientWidth || 360) / (app.clientHeight || 640), fov = asp < 1 ? 72 : 58;
   for (const c of [SP3.camF, SP3.camN]) { c.position.set(0, 0, 0); c.quaternion.copy(SP3.camQ); c.aspect = asp; c.fov = fov; }
-  SP3.camF.near = Math.max(0.05, Math.min(2000, Math.min(alt, mAlt) * 0.3)); SP3.camF.updateProjectionMatrix(); SP3.camN.updateProjectionMatrix();
+  SP3.camF.near = Math.max(0.05, Math.min(2000, Math.min(alt, mAlt, SOL.built ? SOL.nearAlt : 1e9) * 0.3)); SP3.camF.updateProjectionMatrix(); SP3.camN.updateProjectionMatrix();
   const ac = R.autoClear; R.autoClear = false; R.setClearColor(0x000000, 1); R.clear();
   R.render(SP3.far, SP3.camF); R.clearDepth(); R.render(SP3.near, SP3.camN);
   if (SP3.view === 'cock' && SPC.ph === 'cruise') spCockRender(R);
@@ -5103,16 +5111,17 @@ function spRender3() {
 }
 function spHud3() {
   const U = spUI(), cp = SP3.pos, alt = cp.length() - R_E, md = cp.distanceTo(SP3.moonPos) - R_M;
-  const near = md < alt ? 'Луной' : 'Землёй', h = Math.min(alt, md);
+  const near = md < alt ? 'Луной' : 'Землёй', h = Math.min(alt, md), NB = SOL.built ? solNearShip() : null;
   const v = SP3.v || 0;
   if ((SPC.hudT = (SPC.hudT || 0) - 1) <= 0) {
     SPC.hudT = 6;
-    U.info.textContent = 'Высота над ' + near + ': ' + spFmt(h) + ' км\nСкорость: ' + spFmt(v) + ' км/с' + (v > 299792 ? ' (×' + (v / 299792).toFixed(1) + ' c)' : '') + '\nДо Луны: ' + spFmt(md) + ' км' + (SP3.ap ? '\nАвтопилот: ' + (SP3.ap === 'moon' ? 'к Луне' : 'к Земле') : '');
+    if (NB) { const tg = SP3.ap && typeof SP3.ap === 'object' ? SOL.B[SP3.ap.key] : null; U.info.textContent = (NB.alt < 3e6 ? 'Высота над ' + (NB.b.k === 'earth' ? 'Землёй' : NB.b.k === 'moon' ? 'Луной' : NB.b.n.replace(/й$/, 'ем').replace(/а$/, 'ой').replace(/н$/, 'ом').replace(/ь$/, 'ем')) + ': ' + spFmt(NB.alt) + ' км' : 'Рядом: ' + NB.b.n + ' (' + spFmt(NB.alt) + ' км)') + '\nСкорость: ' + spFmt(v) + ' км/с' + (v > 299792 ? ' (×' + (v / 299792).toFixed(1) + ' c)' : '') + (tg ? '\nАвтопилот: ' + tg.to : ''); } else U.info.textContent = 'Высота над ' + near + ': ' + spFmt(h) + ' км\nСкорость: ' + spFmt(v) + ' км/с' + (v > 299792 ? ' (×' + (v / 299792).toFixed(1) + ' c)' : '') + '\nДо Луны: ' + spFmt(md) + ' км' + (SP3.ap ? '\nАвтопилот: ' + (SP3.ap === 'moon' ? 'к Луне' : 'к Земле') : '');
   }
   const cb = SP3.view === 'cock' ? spCabButtons() : [];
-  if (SPC.ph === 'cruise') spShow(cb.concat(['view', SP3.ap === 'moon' ? '' : 'moon', md < 4000 && !SP3.ap ? 'land' : '', 'stars', alt > 30000 && !SP3.ap ? 'earth' : '', 'home']));
+  if (SPC.ph === 'cruise' && NB) spShow(cb.concat(['view', SOL.built ? 'map' : '', SP3.ap && typeof SP3.ap === 'object' ? 'skip' : '', NB.alt < (NB.b.k === 'moon' ? 4000 : NB.b.R * 0.6) && !SP3.ap && NB.b.k !== 'sun' ? 'land' : '', 'stars', 'home']));
+  else if (SPC.ph === 'cruise') spShow(cb.concat(['view', SP3.ap === 'moon' ? '' : 'moon', md < 4000 && !SP3.ap ? 'land' : '', 'stars', alt > 30000 && !SP3.ap ? 'earth' : '', 'home']));
   else spShow(['home']);
-  U.thr.hidden = !(SPC.ph === 'cruise' || SPC.ph === 'deep'); U.knob.style.bottom = (8 + SPC.thr * (U.thr.clientHeight - 50)) + 'px';
+  if (SPMP.peerIn && !spCanCtl()) U.info.textContent += '\n🧑‍🚀 Штурвал у партнёра'; U.thr.hidden = !(SPC.ph === 'cruise' || SPC.ph === 'deep'); U.knob.style.bottom = (8 + SPC.thr * (U.thr.clientHeight - 50)) + 'px';
   if (SP3.view === 'cock') U.B.view.textContent = '🎥 Снаружи'; else U.B.view.textContent = '🎥 Кабина';
 }
 
@@ -5247,11 +5256,12 @@ function spMoonBuild() {
     // низкое Солнце: длинные резкие тени, как на снимках «Аполлонов»
     const sun = new THREE.DirectionalLight(0xfffaf0, 2.3); sun.position.set(-240, 130, -150); sun.castShadow = true; sun.shadow.mapSize.set(SPC.lite ? 1024 : 2048, SPC.lite ? 1024 : 2048);
     const sc2 = sun.shadow.camera; sc2.left = -150; sc2.right = 150; sc2.top = 150; sc2.bottom = -150; sc2.near = 10; sc2.far = 700; sun.shadow.bias = -0.0015; sc.add(sun); sc.add(sun.target);
-    sc.add(new THREE.HemisphereLight(0x0a0c12, 0x8a8782, 0.55));   // отсвет от грунта: тени не чёрные
+    SPM.hemi = new THREE.HemisphereLight(0x0a0c12, 0x8a8782, 0.55); sc.add(SPM.hemi); SPM.sun = sun;   // отсвет от грунта: тени не чёрные
     // камни
     const nR = SPC.lite ? 260 : 600, rk = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x5f5d5a, roughness: 1, metalness: 0, flatShading: true }), nR), dm = new THREE.Object3D();
     for (let i = 0; i < nR; i++) { const a = rnd() * 6.283, r = 16 + Math.pow(rnd(), 1.6) * 420, x = Math.cos(a) * r, z = Math.sin(a) * r, sz = 0.15 + Math.pow(rnd(), 4) * 1.8; dm.position.set(x, hAt(x, z) + sz * 0.25, z); dm.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6); dm.scale.set(sz, sz * (0.5 + rnd() * 0.5), sz * (0.7 + rnd() * 0.6)); dm.updateMatrix(); rk.setMatrixAt(i, dm.matrix); }
-    rk.castShadow = true; rk.receiveShadow = true; sc.add(rk);
+    rk.castShadow = true; rk.receiveShadow = true; sc.add(rk); SPM.rocks = rk;
+    { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,248,230,1)'); gr.addColorStop(0.3, 'rgba(255,230,180,0.3)'); gr.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); SPM.disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); SPM.disc.position.set(-24000, 13000, -15000); sc.add(SPM.disc); SPM.disc.visible = false; }
     const sk = new THREE.Mesh(new THREE.SphereGeometry(50000, 32, 16), new THREE.MeshBasicMaterial({ map: SP3.tex.stars, side: THREE.BackSide, depthWrite: false })); sc.add(sk); SPM.sky = sk;
     // Земля в чёрном небе
     const e = new THREE.Mesh(new THREE.SphereGeometry(1100, 64, 32), SP3.eMat); e.position.set(9000, 12500, -26000); e.rotation.y = 1.2; sc.add(e); SPM.earth = e;
@@ -5263,15 +5273,31 @@ function spMoonBuild() {
   });
 }
 function spMoonGround(x, z) { return 0; }
-function spMoonLand() {
-  spFade('#000000', 1, 500);
-  setTimeout(() => spMoonBuild().then(() => { SPC.ph = 'mland'; SPC.t = 0; spFade('#000000', 0, 700); toast('Посадка на Луну…', 2000); try { audio.rumble && audio.rumble(0.35); } catch (e) {} }), 520);
+// окружение посадки: Луна, Меркурий, Венера, Марс (грунт, небо, свет, подпись)
+const SPM_ENV = {
+  moon: { n: 'Луну', on: 'на Луне', ground: 0x77736f, rock: 0x5f5d5a, sun: [0xfffaf0, 2.3], sky: 0, earth: 1, say: 'Мы на Луне! 🌍 Земля над горизонтом' },
+  mercury: { n: 'Меркурий', on: 'на Меркурии', ground: 0x6e6a66, rock: 0x4c4a48, sun: [0xfffaf0, 3.6], sky: 0, earth: 0, big: 1.9, say: 'Меркурий: днём +430 °C, воздуха нет. Солнце тут в 2–3 раза больше, чем у нас' },
+  venus: { n: 'Венеру', on: 'на Венере', ground: 0x8a5a2e, rock: 0x4a3420, sun: [0xffd8a0, 0.9], sky: 0xc98a3c, fog: [20, 900], earth: 0, say: 'Венера: +465 °C, давление как на глубине 900 м под водой, небо жёлто-оранжевое. Корабль долго не продержится!' },
+  mars: { n: 'Марс', on: 'на Марсе', ground: 0xb5603a, rock: 0x6b3b27, sun: [0xfff0dd, 1.7], sky: 0xc89a78, fog: [120, 4200], earth: 0, say: 'Марс: −63 °C, воздух тонкий, небо цвета карамели. Гравитация втрое слабее земной' },
+};
+function spMoonEnv(key) {
+  const E = SPM_ENV[key] || SPM_ENV.moon, sc = SPM.sc; SPM.key = SPM_ENV[key] ? key : 'moon'; SPM.env = E;
+  SPM.ground.material.color.setHex(E.ground); SPM.rocks.material.color.setHex(E.rock);
+  SPM.sun.color.setHex(E.sun[0]); SPM.sun.intensity = E.sun[1];
+  SPM.sky.visible = !E.sky; sc.background = E.sky ? new THREE.Color(E.sky) : null; sc.fog = E.fog ? new THREE.Fog(E.sky, E.fog[0], E.fog[1]) : null;
+  SPM.earth.visible = !!E.earth; SPM.disc.visible = !E.earth && !E.fog; SPM.disc.scale.setScalar((E.big || 1) * 2400);
+  SPM.hemi.color.setHex(E.sky ? E.sky : 0x0a0c12); SPM.hemi.intensity = E.sky ? 0.9 : 0.55;
 }
-function spMoonUp() { SPC.ph = 'mup'; SPC.t = 0; toast('Взлетаем с Луны 🚀', 2000); try { audio.rumble && audio.rumble(0.6); } catch (e) {} }
+function spMoonLand(key, fromPeer) {
+  if (!fromPeer) spMpEv('land', key || 'moon');
+  spFade('#000000', 1, 500);
+  setTimeout(() => spMoonBuild().then(() => { spMoonEnv(key || 'moon'); SPC.ph = 'mland'; SPC.t = 0; spFade('#000000', 0, 700); toast('Посадка на ' + SPM.env.n.replace(/у$/, 'у') + '…', 2000); try { audio.rumble && audio.rumble(0.35); } catch (e) {} }), 520);
+}
+function spMoonUp() { SPC.ph = 'mup'; SPC.t = 0; toast('Взлетаем! 🚀', 2000); try { audio.rumble && audio.rumble(0.6); } catch (e) {} }
 function spMoonFrame(dt) {
   const K = SPM.K, t = (SPC.t += dt); K.fl.forEach((f) => { f.material.uniforms.uT.value += dt; });
   let y;
-  if (SPC.ph === 'mland') { const u = Math.min(1, t / 13); y = 700 * Math.pow(1 - u, 2.2); K.fl.forEach((f) => { f.material.uniforms.uA.value = u < 1 ? 0.9 : 0; }); if (u >= 1) { SPC.ph = 'moon'; SPC.t = 0; toast('Мы на Луне! 🌍 Земля над горизонтом', 3600); try { audio.rumble && audio.rumble(0); } catch (e) {} } }
+  if (SPC.ph === 'mland') { const u = Math.min(1, t / 13); y = 700 * Math.pow(1 - u, 2.2); K.fl.forEach((f) => { f.material.uniforms.uA.value = u < 1 ? 0.9 : 0; }); if (u >= 1) { SPC.ph = 'moon'; SPC.t = 0; toast(SPM.env.say, 6000); try { audio.rumble && audio.rumble(0); } catch (e) {} } }
   else if (SPC.ph === 'moon') y = 0;
   else { const u = SPC.t / 10; y = 900 * u * u; K.fl.forEach((f) => { f.material.uniforms.uA.value = 1; }); if (u > 0.85 && !SPM.out) { SPM.out = true; spFade('#000000', 1, 600); setTimeout(() => { SPM.out = false; spBackToOrbitMoon(); }, 650); } }
   K.g.position.set(0, -5.9 + y, 0);
@@ -5290,8 +5316,9 @@ function spMoonFrame(dt) {
   spShow(SPC.ph === 'moon' ? ['up', 'home'] : ['home']); spUI().info.hidden = true; spUI().thr.hidden = true;
 }
 function spBackToOrbitMoon() {
-  const out = SP3.moonPos.clone().negate().normalize();   // над видимой с Земли стороной
-  SP3.pos.copy(SP3.moonPos).addScaledVector(out, R_M + 160);
+  const B = SOL.built && SPM.key && SPM.key !== 'moon' ? SOL.B[SPM.key] : null;
+  const out = B ? B.sunDir.clone() : SP3.moonPos.clone().negate().normalize();   // над видимой с Земли стороной
+  if (B) SP3.pos.copy(B.pos).addScaledVector(out, B.R + 160); else SP3.pos.copy(SP3.moonPos).addScaledVector(out, R_M + 160);
   SP3.q.copy(spBasis(out, new THREE.Vector3(0, 1, 0).cross(out).normalize())); SP3.v = 0; SPC.thr = 0.1; SP3.ap = null;
   SPC.ph = 'cruise'; SPC.t = 0; SP3.view = 'out'; spInfo(true); spFade('#000000', 0, 800); toast('Снова на орбите Луны. Куда дальше?', 2600);
 }
@@ -5368,15 +5395,17 @@ function spDeepPlace() {   // галактика впереди, две чёрн
   SPD.gal.quaternion.copy(SPD.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, Math.random() * 6, 0.2)));
   SPD.bhPos = [SPD.pos.clone().addScaledVector(f, 9000).addScaledVector(rt, -1400).addScaledVector(up, 350), SPD.pos.clone().addScaledVector(f, 26000).addScaledVector(rt, 2200).addScaledVector(up, -700)];
 }
-function spWarpStart() {
+function spWarpStart(fromPeer) {
+  if (!fromPeer) spMpEv('warp');
   spDeepBuild(); SPD.pos.set(0, 0, 0); SPD.q.copy(SP3.camQ || new THREE.Quaternion()); spDeepPlace(); SPD.v = 30;
   spFade('#cfe0ff', 1, 250); setTimeout(() => spFade('#cfe0ff', 0, 900), 260);
   SPC.ph = 'deep'; SPC.t = 0; spBig('Скорость света'); setTimeout(() => spBig(''), 1600); try { audio.rumble && audio.rumble(0.5); } catch (e) {}
   toast('Звёзды растягиваются… Впереди — Млечный Путь и чёрные дыры', 3600);
 }
 function spDeepFrame(dt) {
-  const D = SPD, t = (SPC.t += dt);
-  if (!(SP3.view === 'cock' && SPC.cab && SPC.cab.seat < 0) && (input.x || input.y) && (Math.abs(input.x) > 0.05 || Math.abs(input.y) > 0.05)) { D.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(input.x || 0) * 0.7 * dt)); D.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (input.y || 0) * 0.55 * dt)); }
+  const D = SPD, t = (SPC.t += dt), fol = spMpFollowing();
+  if (fol) spMpApplyDeep(dt); else spMpStreamDeep(dt);
+  if (!fol && spCanCtl() && !(SP3.view === 'cock' && SPC.cab && SPC.cab.seat < 0) && (input.x || input.y) && (Math.abs(input.x) > 0.05 || Math.abs(input.y) > 0.05)) { D.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(input.x || 0) * 0.7 * dt)); D.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (input.y || 0) * 0.55 * dt)); }
   const th = SPC.thr, warp = th > 0.975, dist = D.pos.distanceTo(D.galPos); D.dist = dist;
   const vt = warp ? Math.min(9000, 1500 + dist * 0.18) : 8 * Math.pow(10, th * 2.4);
   D.v += (vt - D.v) * Math.min(1, dt * (warp ? 0.9 : 1.6));
@@ -5438,18 +5467,20 @@ function spDeepFrame(dt) {
 
 // ================= кнопки, возврат домой, главный кадр =================
 function spPress(k) {
-  if (k === 'enter') { spCabEnter(); return; }
-  if (k === 'exit') { spCabLeave(); return; }
-  if (k === 'sit') { const C = SPC.cab; C.seat = Math.abs(C.hp.x - SP_SEATX[0]) < Math.abs(C.hp.x - SP_SEATX[1]) ? 0 : 1; toast(SPC.st === 'cabin' ? 'Штурвал твой! Жми «Старт»' : 'Управление у тебя', 2000); return; }
-  if (k === 'stand') { const C = SPC.cab; C.hp.set(C.seat ? 1.15 : -1.15, 0, 0.75); C.seat = -1; return; }
-  if (k === 'go') { spLaunch(); return; }
+  if (k === 'enter') { spCabEnter(); spMpPresence(); return; }
+  if (k === 'exit') { spCabLeave(); spMpPresence(); return; }
+  if (k === 'sit') { const C = SPC.cab; let sd = Math.abs(C.hp.x - SP_SEATX[0]) < Math.abs(C.hp.x - SP_SEATX[1]) ? 0 : 1; if (SPMP.peerIn && SPMP.peerSeat === sd) sd = 1 - sd; C.seat = sd; spMpPilotUpdate(true); toast(SPMP.pilot === 'peer' ? 'Ты в кресле. Штурвал у партнёра — когда он встанет, он перейдёт к тебе' : SPC.st === 'cabin' ? 'Штурвал твой! Жми «Старт»' : 'Управление у тебя', 2600); spMpPresence(); return; }
+  if (k === 'stand') { const C = SPC.cab; C.hp.set(C.seat ? 1.15 : -1.15, 0, 0.75); C.seat = -1; spMpPilotUpdate(true); spMpPresence(); return; }
+  if (k === 'go') { spMpEv('go'); spLaunch(); return; }
   if (k === 'view') { SP3.view = SP3.view === 'cock' ? 'out' : 'cock'; return; }
   if (k === 'moon') { SP3.ap = 'moon'; SP3.apMsg = 'Луна прямо под нами 🌙 Можно садиться'; toast('Автопилот: курс на Луну 🌙', 2200); return; }
   if (k === 'earth') { SP3.ap = 'earth'; SP3.apMsg = 'Земля перед тобой 🌍'; toast('Автопилот: к Земле 🌍', 2200); return; }
-  if (k === 'land') { spMoonLand(); return; }
-  if (k === 'up') { spMoonUp(); return; }
+  if (k === 'map') { solMapOpen(); return; }
+  if (k === 'skip') { if (SP3.ap && SP3.ap.T) SP3.ap.t = SP3.ap.T; return; }
+  if (k === 'land') { if (SOL.built) solLand(); else spMoonLand('moon'); return; }
+  if (k === 'up') { spMpEv('up'); spMoonUp(); return; }
   if (k === 'stars') { SP3.ap = null; SPC.thr = 1; toast('Рычаг до упора — скорость света!', 2000); return; }
-  if (k === 'home') spHome();
+  if (k === 'home') { spMpEv('home'); spHome(); }
 }
 function spHome() {
   spFade('#000000', 1, 600);
@@ -5465,13 +5496,13 @@ function spHome() {
   }, 620);
 }
 function spFrame(dt) {
-  SPC.met = (SPC.met || 0) + dt; SPC.dt = dt;
+  SPC.met = (SPC.met || 0) + dt; SPC.dt = dt; spMpTick(dt);
   if (SPC.ph === 'cabin') spCabFrame(dt);
   else if (SPC.ph === 'deep') spDeepFrame(dt);
   else if (SPC.ph === 'mland' || SPC.ph === 'moon' || SPC.ph === 'mup') spMoonFrame(dt);
   else spFrame3(dt);
 }
-try { window.SPC = SPC; window.SP3 = SP3; window.SPD = SPD; window.SPM = SPM; window.spPress = spPress; window.spMoonUp = spMoonUp; window.spWarpStart = spWarpStart; } catch (e) {}
+try { window.SPC = SPC; window.SP3 = SP3; window.SPD = SPD; window.SPM = SPM; window.spPress = spPress; window.spMoonUp = spMoonUp; window.spWarpStart = spWarpStart; window.spEnterSpace = spEnterSpace; } catch (e) {}
 
 // ================= КАБИНА-САЛОН: можно ходить, два кресла, штурвалы, голубая подсветка (метры, пол y=0) =================
 const SP_CAB = new THREE.Vector3(SP_PAD.x, 40, SP_PAD.z - 15.5);   // где «находится» салон в мире (для сети — рядом с люком)
@@ -5571,6 +5602,7 @@ function spCabEnter() {
   toast('Ты в кабине. Подойди к креслу и сядь за штурвал', 3200);
 }
 function spCabLeave() {   // героиня снова на площадке трапа
+  spMpVendorRestore();
   const C = SPC.cab; if (C && hero.root.parent === C.sc) { C.sc.remove(hero.root); scene.add(hero.root); }
   const x = SP_PAD.x, z = SP_PAD.z + SP_PL1 - 1.6; hero.root.position.set(x, spGround(x, z) || 0.1, z); SPC.last = { x, z };
   hero.root.rotation.set(0, Math.PI, 0); S.yaw = Math.PI; S.mode = 'idle'; S.clipRate = 0; S.busy = false; hero.root.visible = true; if (C) C.seat = -1;
@@ -5591,6 +5623,7 @@ function spCabHero(dt, canWalk) {
     } else { S.mode = 'idle'; if (!S.clip) S.clipRate = 0; }
     hp.y = 0;
   }
+  spMpVendor(dt, C);
   hero.root.position.copy(SP_CAB).add(hp); S.yaw = C.yaw;
   hero.root.rotation.y = lerpAngle(hero.root.rotation.y, C.yaw, 1 - Math.exp(-10 * dt));
   if (hero.rigged) animateRigged(hero, dt, S);
@@ -5599,7 +5632,7 @@ function spCabHero(dt, canWalk) {
   const tl = C.seat >= 0 ? new THREE.Vector3(0, 1.12, -1.2) : new THREE.Vector3(hp.x * 0.6, 1.15, hp.z - 1.6);
   const k = 1 - Math.exp(-4 * dt); C.cp.lerp(tp, k); C.cl.lerp(tl, k);
   C.cam.position.copy(SP_CAB).add(C.cp); C.cam.lookAt(SP_CAB.clone().add(C.cl));
-  const steer = C.seat >= 0 ? 1 : 0;
+  const steer = C.seat >= 0 && spCanCtl() ? 1 : 0;
   C.yokes.forEach((y) => { y.rotation.z += ((-(input.x || 0)) * 0.5 * steer - y.rotation.z) * 0.25; y.position.z += ((0.06 - (input.y || 0) * 0.05 * steer) - y.position.z) * 0.25; });
   C.levers.position.z = -0.4 - (SPC.thr || 0) * 0.3;
   if ((C.tUp -= 1) <= 0) { C.tUp = 8; spMFD(C); }
@@ -5617,6 +5650,369 @@ function spCabFrame(dt) {   // на земле, до старта
   const L = spCabButtons(C.seat >= 0 ? ['go'] : []); if (C.seat < 0 && C.hp.z > 2.3 && C.hp.x > 0.4) L.push('exit'); spShow(L);
   const U = spUI(); U.info.hidden = true; U.thr.hidden = true;
 }
+
+
+// ================= ОБЩАЯ РАКЕТА: двое в кабине, штурвал у того, кто сел первым =================
+// Канал — «чат» сервера (до 78 символов): spc — кто где сидит, spf/spd — полёт пилота, spev — события (старт, посадка, домой).
+const SPMP = { peerIn: false, peerSeat: -1, peerP: 0, pilot: null, rx: null, rxd: null, peerT: 0, hb: 0, fl: 0, hid: false };
+const spNet = () => !!(ONLINE.joined && ONLINE.peer);
+const spSendN = (a, d) => { if (spNet()) { try { sendNet(a, d); } catch (e) {} } };
+const spMySeat = () => (SPC.cab && (SPC.st === 'cabin' || SPC.st === 'space' || SPC.st === 'launch') ? SPC.cab.seat : -1);
+const spMyIn = () => (SPC.st === 'cabin' || SPC.st === 'space' || SPC.st === 'launch') ? 1 : 0;
+function spCanCtl() { return !SPMP.peerIn || SPMP.pilot === 'me'; }
+function spMpPilotUpdate(quiet) {
+  const my = spMySeat() >= 0, pe = SPMP.peerIn && SPMP.peerSeat >= 0, was = SPMP.pilot;
+  if (SPMP.pilot === 'me' && !my) SPMP.pilot = pe ? 'peer' : null;
+  if (SPMP.pilot === 'peer' && !pe) SPMP.pilot = my ? 'me' : null;
+  if (SPMP.pilot === null) { if (my && pe) SPMP.pilot = (typeof seller !== 'undefined' && seller) ? 'me' : 'peer'; else if (my) SPMP.pilot = 'me'; else if (pe) SPMP.pilot = 'peer'; }
+  if (!SPMP.peerIn && !my) SPMP.pilot = null;
+  if (SPMP.pilot !== was && !quiet && (my || SPMP.peerIn)) toast(SPMP.pilot === 'me' ? 'Штурвал теперь у тебя 🎮' : SPMP.pilot === 'peer' ? 'Штурвал у партнёра 🧑‍🚀' : 'Штурвал свободен — садись', 2400);
+  try { const b = spUI().B.sit; b.textContent = SPMP.pilot === 'peer' ? '💺 Сесть рядом' : '💺 Сесть за штурвал'; } catch (e) {}
+}
+function spMpPresence() { SPMP.hb = 0; spMpPilotUpdate(true); spSendN('spc', [spMyIn(), spMySeat(), SPMP.pilot === 'me' ? 1 : 0]); }
+function spMpEv(name, arg) { spSendN('spev', arg === undefined ? [name] : [name, arg]); }
+function spMpRecv(a, d) {
+  const now = performance.now();
+  if (a === 'spc') {
+    SPMP.peerIn = !!d[0]; SPMP.peerSeat = d[1] | 0; SPMP.peerP = d[2] | 0; SPMP.peerT = now;
+    if (SPMP.pilot === 'me' && SPMP.peerP && SPMP.peerSeat >= 0 && !(typeof seller !== 'undefined' && seller)) SPMP.pilot = 'peer';   // оба сели одновременно: уступает покупатель
+    spMpPilotUpdate(); if (!SPMP.peerIn) spMpVendorRestore();
+  } else if (a === 'spf') {
+    SPMP.peerT = now;
+    if (d.length >= 9) SPMP.rx = { t: now, p: new THREE.Vector3(d[0], d[1], d[2]), q: new THREE.Quaternion(d[3] / 500, d[4] / 500, d[5] / 500, d[6] / 500).normalize(), v: d[7], thr: d[8] / 100 };
+  } else if (a === 'spd') {
+    SPMP.peerT = now;
+    if (d.length >= 9) SPMP.rxd = { t: now, p: new THREE.Vector3(d[0], d[1], d[2]), q: new THREE.Quaternion(d[3] / 500, d[4] / 500, d[5] / 500, d[6] / 500).normalize(), thr: d[7] / 100 };
+  } else if (a === 'spev') {
+    const e = d[0];
+    if (e === 'go' && SPC.st === 'cabin') spLaunch();
+    else if (e === 'land' && SPC.ph === 'cruise') spMoonLand(String(d[1] || 'moon'), true);
+    else if (e === 'up' && SPC.ph === 'moon') spMoonUp();
+    else if (e === 'warp' && SPC.ph === 'cruise') spWarpStart(true);
+    else if (e === 'home' && SPC.on3 | SPC.st === 'launch' | SPC.st === 'cabin') spHome();
+  }
+}
+function spMpFollowing() { return SPMP.peerIn && SPMP.pilot === 'peer' && (SPC.ph === 'deep' ? SPMP.rxd : SPMP.rx) && performance.now() - (SPC.ph === 'deep' ? SPMP.rxd : SPMP.rx).t < 2500; }
+function spMpStream(dt) {
+  if (!SPMP.peerIn || SPMP.pilot !== 'me') return; if ((SPMP.fl -= dt) > 0) return; SPMP.fl = 0.12;
+  const p = SP3.pos, q = SP3.q, r = Math.round;
+  spSendN('spf', [r(p.x), r(p.y), r(p.z), r(q.x * 500), r(q.y * 500), r(q.z * 500), r(q.w * 500), r(SP3.v || 0), r((SPC.thr || 0) * 100)]);
+}
+function spMpApply(dt) {
+  const R = SPMP.rx, age = Math.min(0.6, (performance.now() - R.t) / 1000), k = 1 - Math.exp(-7 * dt);
+  const tgt = R.p.clone().addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(R.q), R.v * age);
+  if (SP3.pos.distanceTo(tgt) > 5e6) SP3.pos.copy(tgt); else SP3.pos.lerp(tgt, k);
+  SP3.q.slerp(R.q, k); SP3.v = R.v; SPC.thr = R.thr; SP3.ap = null;
+}
+function spMpStreamDeep(dt) {
+  if (!SPMP.peerIn || SPMP.pilot !== 'me') return; if ((SPMP.fl -= dt) > 0) return; SPMP.fl = 0.12;
+  const p = SPD.pos, q = SPD.q, r = Math.round;
+  spSendN('spd', [r(p.x), r(p.y), r(p.z), r(q.x * 500), r(q.y * 500), r(q.z * 500), r(q.w * 500), r((SPC.thr || 0) * 100)]);
+}
+function spMpApplyDeep(dt) {
+  const R = SPMP.rxd, k = 1 - Math.exp(-7 * dt); if (SPD.pos.distanceTo(R.p) > 3000) SPD.pos.copy(R.p); else SPD.pos.lerp(R.p, k); SPD.q.slerp(R.q, k); SPC.thr = R.thr;
+}
+function spSolNear() {
+  const N = solNearShip(); SOL.nb = N.b; SOL.nAlt = N.alt;
+  if (!SP3.ap && N.b.k !== 'earth' && N.alt < N.b.R * N.b.kEnd * 1.4 && SOL.infoShown !== N.b.k) { SOL.infoShown = N.b.k; solCard(N.b.k); }
+  else if (N.alt > N.b.R * N.b.kEnd * 4 && SOL.infoShown) { SOL.infoShown = null; solCard(null); }
+}
+// партнёр в салоне: рисуем его на его месте (сцена салона отдельная); снаружи — прячем, он «внутри ракеты»
+function spMpVendor(dt, C) {
+  if (!SPMP.peerIn || !spNet() || !ONLINE.rx || !vendor.root) { spMpVendorRestore(); return; }
+  const r = vendor.root; if (r.parent !== C.sc) C.sc.add(r); r.visible = true; SPMP.hid = true;
+  try { updateVendor(dt); } catch (e) {}
+  r.position.y = SP_CAB.y + (SPMP.peerSeat >= 0 ? 0.02 : 0);
+}
+function spMpVendorRestore() { if (!SPMP.hid && vendor.root.parent === scene) return; SPMP.hid = false; if (vendor.root.parent !== scene) scene.add(vendor.root); vendor.root.visible = !!(ONLINE.peer && ONLINE.joined); }
+function spMpTick(dt) {
+  if (SPMP.peerIn && (!spNet() || performance.now() - SPMP.peerT > 7000)) { SPMP.peerIn = false; SPMP.peerSeat = -1; SPMP.rx = SPMP.rxd = null; spMpPilotUpdate(true); spMpVendorRestore(); }
+  if (spMyIn() && (SPMP.hb -= dt) <= 0) { SPMP.hb = 2; spSendN('spc', [1, spMySeat(), SPMP.pilot === 'me' ? 1 : 0]); }
+  // снаружи, пока партнёр в ракете, его не видно на площадке
+  if (SPMP.peerIn && !spMyIn() && vendor.root.visible) { vendor.root.visible = false; SPMP.hid = true; }
+  else if (!SPMP.peerIn && SPMP.hid && !spMyIn()) spMpVendorRestore();
+}
+try { window.SPMP = SPMP; window.spMpRecv = spMpRecv; window.spCanCtl = spCanCtl; window.spMpFollowing = spMpFollowing; } catch (e) {}
+
+// ================= СОЛНЕЧНАЯ СИСТЕМА: Солнце и 8 планет, настоящие орбиты, карта, автопилот, карточки =================
+// Орбиты — кеплеровы элементы JPL (эпоха J2000), положения считаются на сегодняшнюю дату.
+// Текстуры планет: Solar System Scope (CC BY 4.0) и NASA. В полёте размеры и расстояния настоящие (км).
+const AU = 149597870.7, DEG = Math.PI / 180;
+const SOL = { B: {}, list: [], built: false, mapOn: false, spin: 0, near: null, nearAlt: 1e9 };
+// el: a (а.е.), e, наклон, средняя долгота, долгота перигелия, долгота узла, скорость (°/век)
+const SOL_DATA = [
+  { k: 'sun', n: 'Солнце', to: 'к Солнцу', t: 'звезда', R: 695700, kEnd: 5.5, col: 0xffb347, tex: 'p_sun', tilt: 7.25, rot: 609, g: 28,
+    i: [['Диаметр', '1,39 млн км'], ['Температура', '5 500 °C снаружи'], ['Возраст', '4,6 млрд лет'], ['Свет до Земли', '8 мин 20 с']],
+    f: ['Солнце — это звезда, огромный шар раскалённого газа. В ряд по его диаметру поместилось бы 109 Земель.', 'В центре Солнца 15 миллионов градусов. Там водород превращается в гелий — от этого Солнце светит.', 'Солнце весит в 750 раз больше, чем все планеты вместе. Поэтому всё и кружится вокруг него.'] },
+  { k: 'mercury', n: 'Меркурий', to: 'к Меркурию', t: 'каменная планета', R: 2439.7, kEnd: 3.2, col: 0x8c8a86, tex: 'p_mercury', el: [0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593, 149472.67411175], tilt: 0.03, rot: 1407.6, bump: 5, land: 1, g: 0.38,
+    i: [['Диаметр', '4 879 км'], ['До Солнца', '58 млн км'], ['Год', '88 земных дней'], ['Температура', 'днём +430, ночью −180 °C'], ['Спутники', 'нет']],
+    f: ['Меркурий — самая маленькая планета и самая близкая к Солнцу. Он чуть больше нашей Луны.', 'Год здесь длится всего 88 дней — Меркурий бежит по орбите быстрее всех планет.', 'Воздуха почти нет, поэтому днём тут жарче, чем в духовке, а ночью холоднее, чем в Антарктиде.'] },
+  { k: 'venus', n: 'Венера', to: 'к Венере', t: 'каменная планета', R: 6051.8, kEnd: 3.2, col: 0xd9b072, tex: 'p_venus', el: [0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255, 58517.81538729], tilt: 177.36, rot: 5832.5, soft: 1, atm: [1.0, 0.86, 0.6], atmK: 0.75, land: 1, g: 0.9,
+    i: [['Диаметр', '12 104 км'], ['До Солнца', '108 млн км'], ['Год', '225 земных дней'], ['Температура', '+465 °C'], ['Спутники', 'нет']],
+    f: ['Венера — самая горячая планета. Её густые облака держат тепло, как одеяло.', 'Венера крутится задом наперёд: Солнце здесь встаёт на западе. А один оборот длится дольше, чем год!', 'Воздух на Венере давит в 92 раза сильнее, чем на Земле, а облака — из едкой кислоты.'] },
+  { k: 'earth', n: 'Земля', to: 'к Земле', t: 'наш дом', R: 6371, kEnd: 1.5, col: 0x3a6ea8, el: [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0, 35999.37244981], tilt: 23.44, rot: 23.93, g: 1,
+    i: [['Диаметр', '12 742 км'], ['До Солнца', '150 млн км'], ['Сутки', '24 часа'], ['Год', '365 дней'], ['Спутники', '1 — Луна']],
+    f: ['Земля — единственная известная планета, где есть жизнь. Почти три четверти её поверхности покрыты водой.', 'Воздух защищает нас от холода космоса и от метеоров — большинство сгорает, не долетев.', 'Земля летит вокруг Солнца со скоростью 30 километров в секунду, а мы этого совсем не чувствуем.'] },
+  { k: 'moon', n: 'Луна', to: 'к Луне', t: 'спутник Земли', R: 1737.4, kEnd: 1.9, col: 0x9a9690, tilt: 6.7, rot: 655.7, land: 1, g: 0.166,
+    i: [['Диаметр', '3 474 км'], ['До Земли', '384 400 км'], ['Оборот', '27 дней'], ['Температура', 'от +120 до −170 °C']],
+    f: ['Луна всегда повёрнута к Земле одной стороной. Обратную сторону люди увидели только из космоса.', 'На Луне побывали 12 человек. Их следы целы до сих пор: там нет ни ветра, ни дождя.', 'На Луне ты весил бы в 6 раз меньше и прыгал бы как кенгуру.'] },
+  { k: 'mars', n: 'Марс', to: 'к Марсу', t: 'каменная планета', R: 3389.5, kEnd: 3.2, col: 0xb5603a, tex: 'p_mars', el: [1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891, 19140.30268499], tilt: 25.19, rot: 24.62, bump: 4, atm: [0.95, 0.6, 0.42], atmK: 0.35, land: 1, g: 0.38,
+    i: [['Диаметр', '6 779 км'], ['До Солнца', '228 млн км'], ['Сутки', '24 ч 37 мин'], ['Год', '687 земных дней'], ['Температура', 'в среднем −63 °C'], ['Спутники', '2: Фобос и Деймос']],
+    f: ['Марс красный, потому что его песок ржавый — в нём много железа.', 'Здесь стоит Олимп — самый высокий вулкан в Солнечной системе. Он в два с половиной раза выше Эвереста.', 'На Марсе работают роботы-марсоходы. Они ищут следы воды и древней жизни.'] },
+  { k: 'jupiter', n: 'Юпитер', to: 'к Юпитеру', t: 'газовый гигант', R: 69911, kEnd: 3.4, col: 0xc9a27a, tex: 'p_jupiter', el: [5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909, 3034.74612775], tilt: 3.13, rot: 9.93, soft: 1, limb: 1, obl: 0.065, atm: [0.95, 0.85, 0.7], atmK: 0.3, gas: 1, g: 2.53,
+    i: [['Диаметр', '139 820 км'], ['До Солнца', '778 млн км'], ['Сутки', 'около 10 часов'], ['Год', '12 земных лет'], ['Температура', '−110 °C на облаках'], ['Спутники', 'больше 90']],
+    f: ['Юпитер — самая большая планета. Внутри него поместилось бы больше тысячи Земель.', 'Большое красное пятно — это ураган размером больше Земли. Он бушует уже сотни лет.', 'У Юпитера нет твёрдой поверхности: это шар из газа. Сесть на него нельзя — корабль просто утонет в облаках.'] },
+  { k: 'saturn', n: 'Сатурн', to: 'к Сатурну', t: 'газовый гигант', R: 58232, kEnd: 4.6, col: 0xd8c08a, tex: 'p_saturn', el: [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448, 1222.49362201], tilt: 26.73, rot: 10.66, soft: 1, limb: 1, obl: 0.098, atm: [0.95, 0.88, 0.7], atmK: 0.3, ring: [1.279, 2.408, 1], gas: 1, g: 1.06,
+    i: [['Диаметр', '116 460 км'], ['До Солнца', '1,43 млрд км'], ['Сутки', 'около 11 часов'], ['Год', '29 земных лет'], ['Температура', '−140 °C'], ['Спутники', 'больше 270']],
+    f: ['Кольца Сатурна состоят из миллиардов кусочков льда и камня — от песчинок до глыб размером с дом.', 'Сатурн такой лёгкий, что плавал бы в воде, если бы нашлась достаточно большая ванна.', 'Кольца шириной почти с расстояние от Земли до Луны, но толщиной всего с многоэтажный дом.'] },
+  { k: 'uranus', n: 'Уран', to: 'к Урану', t: 'ледяной гигант', R: 25362, kEnd: 3.4, col: 0xa8dde0, tex: 'p_uranus', el: [19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.9542763, 74.01692503, 428.48202785], tilt: 97.77, rot: 17.24, soft: 1, limb: 1, obl: 0.023, atm: [0.7, 0.95, 1.0], atmK: 0.4, ring: [1.64, 2.02, 0.22], gas: 1, g: 0.89,
+    i: [['Диаметр', '50 724 км'], ['До Солнца', '2,87 млрд км'], ['Сутки', '17 часов'], ['Год', '84 земных года'], ['Температура', '−195 °C'], ['Спутники', 'больше 25']],
+    f: ['Уран лежит на боку и катится по орбите, как мячик. Наверное, давным-давно в него врезалось что-то огромное.', 'Из-за этого зима на полюсе Урана длится 21 год — и всё это время там ночь.', 'Голубой цвет Урану даёт газ метан в его воздухе.'] },
+  { k: 'neptune', n: 'Нептун', to: 'к Нептуну', t: 'ледяной гигант', R: 24622, kEnd: 3.4, col: 0x3d5fd6, tex: 'p_neptune', el: [30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574, 218.45945325], tilt: 28.32, rot: 16.11, soft: 1, limb: 1, obl: 0.017, atm: [0.45, 0.6, 1.0], atmK: 0.4, gas: 1, g: 1.14,
+    i: [['Диаметр', '49 244 км'], ['До Солнца', '4,5 млрд км'], ['Сутки', '16 часов'], ['Год', '165 земных лет'], ['Температура', '−200 °C'], ['Спутники', '16']],
+    f: ['Нептун — самая далёкая планета. Солнце оттуда выглядит просто очень яркой звездой.', 'На Нептуне дуют самые сильные ветры в Солнечной системе — до 2 000 километров в час.', 'Нептун сначала нашли не в телескоп, а на бумаге: учёные вычислили, где он должен быть.'] },
+];
+function solNowT() { return (Date.now() / 86400000 + 2440587.5 - 2451545.0) / 36525; }
+// положение планеты в эклиптических координатах (а.е.) на момент T (века от J2000)
+function solEcl(el, T) {
+  const a = el[0], e = el[1], I = el[2] * DEG, L = (el[3] + el[6] * T) * DEG, lp = el[4] * DEG, ln = el[5] * DEG, P2 = Math.PI * 2;
+  let M = (L - lp) % P2; if (M > Math.PI) M -= P2; if (M < -Math.PI) M += P2;
+  let E = M + e * Math.sin(M); for (let i = 0; i < 6; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E), w = lp - ln;
+  const cw = Math.cos(w), sw = Math.sin(w), cO = Math.cos(ln), sO = Math.sin(ln), ci = Math.cos(I), si = Math.sin(I);
+  return [(cw * cO - sw * sO * ci) * xp + (-sw * cO - cw * sO * ci) * yp, (cw * sO + sw * cO * ci) * xp + (-sw * sO + cw * cO * ci) * yp, sw * si * xp + cw * si * yp];
+}
+const solAxisEcl = (b) => { const t = b.tilt * DEG, az = (b.az || 0); return [Math.sin(t) * Math.cos(az), Math.sin(t) * Math.sin(az), Math.cos(t)]; };
+const SOL_NOISE = 'float hsh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+vec2(1,1)),f.x),f.y);}';
+const SOL_VS = 'varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); vec4 wp=modelMatrix*vec4(position,1.); vP=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }';
+function solMat(b) {   // материал планеты: текстура, рельеф, мягкий край тени, дымка атмосферы, тень от колец
+  if (b.k === 'sun') return new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: null }, uHas: { value: 0 }, uT: { value: 0 } }, vertexShader: SOL_VS,
+    fragmentShader: 'uniform sampler2D uMap; uniform float uT,uHas; varying vec2 vUv; varying vec3 vN; varying vec3 vP;' + SOL_NOISE +
+      'void main(){ vec3 n=normalize(vN); vec3 V=normalize(cameraPosition-vP); float mu=max(dot(n,V),0.); vec3 base=mix(vec3(1.,0.55,0.15),texture2D(uMap,vUv).rgb,uHas); float g=nz(vUv*vec2(180.,90.)+uT*0.15)*0.6+nz(vUv*vec2(420.,210.)-uT*0.3)*0.4; vec3 col=base*(1.05+0.7*g)*(0.5+0.5*pow(mu,0.55)); col+=vec3(1.,0.5,0.1)*pow(1.-mu,2.5)*0.5; gl_FragColor=vec4(col*1.25,1.); }',
+  });
+  return new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: null }, uHas: { value: 0 }, uRing: { value: null }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uTint: { value: new THREE.Color(b.col) }, uAtm: { value: new THREE.Vector3().fromArray(b.atm || [0, 0, 0]) }, uAtmK: { value: b.atmK || 0 },
+      uBump: { value: b.bump || 0 }, uSoft: { value: b.soft || 0 }, uLimb: { value: b.limb || 0 }, uRingOn: { value: 0 }, uC: { value: new THREE.Vector3() }, uAxis: { value: new THREE.Vector3(0, 1, 0) }, uR: { value: 1 }, uRin: { value: b.ring ? b.ring[0] : 1 }, uRout: { value: b.ring ? b.ring[1] : 2 } },
+    vertexShader: SOL_VS,
+    fragmentShader: 'uniform sampler2D uMap,uRing; uniform vec3 uSun,uAtm,uTint,uC,uAxis; uniform float uHas,uBump,uSoft,uAtmK,uLimb,uRingOn,uR,uRin,uRout; varying vec2 vUv; varying vec3 vN; varying vec3 vP;' +
+      'void main(){ vec3 n0=normalize(vN); vec3 alb=mix(uTint,texture2D(uMap,vUv).rgb,uHas); vec3 n=n0;' +
+      'if(uBump>0.){ vec3 T=normalize(cross(vec3(0.,1.,0.),n0)+vec3(1e-4,0.,0.)); vec3 B=cross(n0,T); float e=1./1024.; float h0=dot(alb,vec3(0.333)); float hx=dot(texture2D(uMap,vUv+vec2(e,0.)).rgb,vec3(0.333)); float hy=dot(texture2D(uMap,vUv+vec2(0.,e)).rgb,vec3(0.333)); n=normalize(n0+(T*(h0-hx)+B*(h0-hy))*uBump*uHas); }' +
+      'float d0=dot(n0,uSun), d=dot(n,uSun); float lit=mix(max(d,0.)*smoothstep(-0.02,0.07,d0), pow(clamp(d0*0.92+0.08,0.,1.),0.85), uSoft);' +
+      'if(uRingOn>0.5){ float dn=dot(uSun,uAxis); if(abs(dn)>1e-4){ float t=dot(uC-vP,uAxis)/dn; if(t>0.){ float r=length(vP+uSun*t-uC)/uR; if(r>uRin&&r<uRout) lit*=1.-0.8*texture2D(uRing,vec2((r-uRin)/(uRout-uRin),0.5)).a; } } }' +
+      'vec3 V=normalize(cameraPosition-vP); float mu=max(dot(n0,V),0.); vec3 col=alb*(0.01+lit*1.2)*mix(1.,0.45+0.55*pow(mu,0.5),uLimb);' +
+      'float fr=pow(1.-mu,3.); col=mix(col,uAtm*(0.2+max(d0,0.)),fr*uAtmK*smoothstep(-0.25,0.3,d0)); gl_FragColor=vec4(col,1.); }',
+  });
+}
+function solRingMat(b) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uRing: { value: null }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uC: { value: new THREE.Vector3() }, uAxis: { value: new THREE.Vector3(0, 1, 0) }, uR: { value: 1 }, uRin: { value: b.ring[0] }, uRout: { value: b.ring[1] }, uOp: { value: b.ring[2] } },
+    vertexShader: 'varying vec3 vP; varying float vR; void main(){ vR=length(position.xy); vec4 wp=modelMatrix*vec4(position,1.); vP=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }',
+    fragmentShader: 'uniform sampler2D uRing; uniform vec3 uSun,uC,uAxis; uniform float uR,uRin,uRout,uOp; varying vec3 vP; varying float vR; void main(){ vec4 t=texture2D(uRing,vec2((vR-uRin)/(uRout-uRin),0.5)); vec3 oc=vP-uC; float b=dot(oc,uSun); float c=dot(oc,oc)-uR*uR; float disc=b*b-c; float sh=(disc>0.&&(-b+sqrt(disc))>0.)?0.06:1.; float l=0.55+0.45*abs(dot(uAxis,uSun)); gl_FragColor=vec4(t.rgb*l*sh*1.25,t.a*uOp); }',
+  });
+}
+// шар планеты с осью и кольцами; R — радиус в единицах сцены
+function solBody(b, R) {
+  const g = new THREE.Group(), ax = new THREE.Group(); g.add(ax);
+  const mat = solMat(b), mesh = new THREE.Mesh(SOL.geo, mat); mesh.scale.set(R, R * (1 - (b.obl || 0)), R); ax.add(mesh);
+  const o = { g, ax, mesh, mat, R };
+  if (b.ring) { const rm = solRingMat(b), r = new THREE.Mesh(new THREE.RingGeometry(b.ring[0], b.ring[1], 160, 1), rm); r.rotation.x = -Math.PI / 2; r.scale.setScalar(R); r.renderOrder = 2; ax.add(r); o.ring = r; o.rmat = rm; mat.uniforms.uRingOn.value = b.ring[2] > 0.5 ? 1 : 0; }
+  if (b.k === 'sun') {
+    const tex = SP3.sun.material.map, mk = (sc, col, op) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: op })); s.scale.setScalar(R * sc); g.add(s); return s; };
+    o.corona = mk(3.6, 0xff9a3a, 0.9); o.glare = mk(9, 0xfff1d8, 1);
+  }
+  (b.mats || (b.mats = [])).push(mat); if (o.rmat) (b.rmats || (b.rmats = [])).push(o.rmat);
+  if (b.tx) { mat.uniforms.uMap.value = b.tx; mat.uniforms.uHas.value = 1; }
+  if (SOL.ringT) { if (mat.uniforms.uRing) mat.uniforms.uRing.value = SOL.ringT; if (o.rmat) o.rmat.uniforms.uRing.value = SOL.ringT; }
+  return o;
+}
+function solSetAxis(o, axis, sun) {   // ось вращения и направление на Солнце — в координатах сцены
+  o.ax.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+  if (o.mat.uniforms.uSun) { o.mat.uniforms.uSun.value.copy(sun); o.mat.uniforms.uAxis.value.copy(axis); }
+  if (o.rmat) { o.rmat.uniforms.uSun.value.copy(sun); o.rmat.uniforms.uAxis.value.copy(axis); }
+}
+function solLoadTex() {   // текстуры подгружаются в фоне; пока их нет — планета окрашена своим цветом
+  if (SOL.texOn) return; SOL.texOn = true; const sfx = SPC.lite ? '_m' : '';
+  SOL.list.forEach((b) => { if (b.tex) spTex(b.tex + sfx + '.jpg').then((t) => { if (!t) return; b.tx = t; b.mats.forEach((m) => { m.uniforms.uMap.value = t; m.uniforms.uHas.value = 1; }); }); });
+  new THREE.TextureLoader().load(SP_DIR + 'p_ring.png', (t) => { SOL.ringT = t; SOL.list.forEach((b) => { (b.mats || []).forEach((m) => { if (m.uniforms.uRing) m.uniforms.uRing.value = t; }); (b.rmats || []).forEach((m) => { m.uniforms.uRing.value = t; }); }); });
+}
+// ---------- сборка: вызывается при выходе в космос, когда известны направление на Солнце и положение Луны ----------
+function solInit() {
+  const first = !SOL.built;
+  if (first) {
+    SOL.geo = new THREE.SphereGeometry(1, SPC.lite ? 64 : 112, SPC.lite ? 32 : 56);
+    SOL_DATA.forEach((d, i) => { const b = Object.assign({ pos: new THREE.Vector3(), rel: new THREE.Vector3(), d: 0, az: i * 2.1, w: Math.PI * 2 / (Math.abs(d.rot) / 24 * 90) }, d); SOL.B[b.k] = b; SOL.list.push(b); });
+  }
+  // система координат: Земля в нуле, Солнце — по лучу SP_SUN, север эклиптики — под 23,4° к земной оси
+  const T = solNowT(), eE = solEcl(SOL.B.earth.el, T), rE = Math.hypot(eE[0], eE[1]), e1 = [-eE[0] / rE, -eE[1] / rE], e2 = [-e1[1], e1[0]];
+  const s = SP_SUN.clone().normalize(), Y = new THREE.Vector3(0, 1, 0), u = Y.clone().addScaledVector(s, -Y.dot(s)), c0 = u.length(); u.normalize();
+  const w = new THREE.Vector3().crossVectors(s, u), cf = Math.min(1, Math.cos(23.44 * DEG) / Math.max(c0, 1e-3)), n = u.clone().multiplyScalar(cf).addScaledVector(w, Math.sqrt(1 - cf * cf)).normalize();
+  const g1 = s, g3 = n, g2 = new THREE.Vector3().crossVectors(g3, g1);
+  SOL.north = n; SOL.toGame = (v, out) => out.set(0, 0, 0).addScaledVector(g1, v[0] * e1[0] + v[1] * e1[1]).addScaledVector(g2, v[0] * e2[0] + v[1] * e2[1]).addScaledVector(g3, v[2]);
+  const sunPos = s.clone().multiplyScalar(Math.hypot(eE[0], eE[1], eE[2]) * AU), tmp = new THREE.Vector3();
+  SOL.list.forEach((b) => {
+    if (b.k === 'sun') b.pos.copy(sunPos); else if (b.k === 'earth') b.pos.set(0, 0, 0); else if (b.k === 'moon') b.pos = SP3.moonPos;
+    else b.pos.copy(SOL.toGame(solEcl(b.el, T), tmp)).multiplyScalar(AU).add(sunPos);
+    b.axis = b.k === 'earth' ? Y.clone() : SOL.toGame(solAxisEcl(b), new THREE.Vector3()).normalize();
+    b.sunDir = b.k === 'sun' ? s.clone() : sunPos.clone().sub(b.pos).normalize();
+    if (first && b.k !== 'earth' && b.k !== 'moon') { b.o = solBody(b, b.R); SP3.far.add(b.o.g); }
+    if (b.o) solSetAxis(b.o, b.axis, b.sunDir);
+  });
+  SP3.sun.visible = false; SOL.built = true; solLoadTex();
+}
+// ---------- расстановка относительно камеры: далёкие тела сжимаются на «небесную сферу» с тем же видимым размером ----------
+function solPlace(cp) {
+  let near = null, nd = 1e30; const L = SOL.list, far = [];
+  for (const b of L) { b.rel.copy(b.pos).sub(cp); b.d = b.rel.length(); const alt = b.d - b.R; if (alt < nd) { nd = alt; near = b; } if (b.d > 9.5e5) far.push(b); }
+  SOL.near = near; SOL.nearAlt = nd; far.sort((a, c) => a.d - c.d); far.forEach((b, i) => { b.sh = 1.0e6 + i * 6e4; });
+  for (const b of L) {
+    const s = b.d > 9.5e5 ? b.sh / b.d : 1, obj = b.k === 'earth' ? SP3.earth : b.k === 'moon' ? SP3.moon : b.o.g;
+    obj.position.copy(b.rel).multiplyScalar(s); obj.scale.setScalar(s);
+    if (!b.o) continue; const o = b.o, U = o.mat.uniforms;
+    if (U.uC) { U.uC.value.copy(obj.position); U.uR.value = b.R * s; }
+    if (o.rmat) { o.rmat.uniforms.uC.value.copy(obj.position); o.rmat.uniforms.uR.value = b.R * s; }
+    o.mesh.rotation.y = SOL.spin * b.w;
+    if (b.k === 'sun') { U.uT.value = SOL.spin; o.glare.scale.setScalar(Math.max(9 * b.R, 0.12 * b.d)); o.glare.material.opacity = Math.min(1, 0.35 + 3e8 / b.d * 0.5); }
+  }
+}
+// ---------- автопилот: плавный разгон, «прыжок» и торможение у цели за 10–20 секунд ----------
+function solFly(key) {
+  const b = SOL.B[key]; if (!b || SPC.ph !== 'cruise') return;
+  const p0 = SP3.pos.clone(), C = b.pos, a = p0.clone().sub(C).normalize().multiplyScalar(0.55);
+  if (key !== 'sun') a.addScaledVector(b.sunDir, 0.85); a.addScaledVector(SOL.north, 0.18).normalize();
+  const p1 = C.clone().addScaledVector(a, b.R * b.kEnd), D0 = Math.max(1, p0.distanceTo(p1));
+  SP3.ap = { key, p1, D0, t: 0, T: 8 + 1.5 * Math.log10(Math.max(10, D0 / 1000)), dir: p0.clone().sub(p1).normalize() };
+  solCard(null); toast('Автопилот: курс ' + b.to + ' 🚀', 2400);
+}
+function solAuto(dt, top) {
+  const A = SP3.ap, b = SOL.B[A.key]; A.t += dt; const s = Math.min(1, A.t / A.T), e = s * s * s * (s * (s * 6 - 15) + 10), dm = Math.min(20, A.D0 * 0.5);
+  const D = Math.max(0, Math.pow(A.D0, 1 - e) * Math.pow(dm, e) - dm * e), prev = SP3.pos.clone();
+  SP3.pos.copy(A.p1).addScaledVector(A.dir, D); SP3.v = prev.distanceTo(SP3.pos) / Math.max(dt, 1e-3);
+  SP3.q.slerp(spBasis(b.pos.clone().sub(SP3.pos).normalize(), top), Math.min(1, dt * 2.2));
+  if (s >= 1) { SP3.ap = null; SP3.v = 0; SPC.thr = 0.05; toast('Прибыли: ' + b.n, 2200); solCard(b.k); }
+}
+function solCollide() {   // не даём влететь внутрь планеты или Солнца
+  for (const b of SOL.list) {
+    const m = b.R + (b.k === 'earth' ? 120 : b.k === 'moon' ? 40 : b.k === 'sun' ? b.R * 0.25 : b.R * 0.03 + 30), r = SP3.pos.clone().sub(b.pos), l = r.length();
+    if (l < m) { SP3.pos.copy(b.pos).addScaledVector(l > 1e-6 ? r.multiplyScalar(1 / l) : new THREE.Vector3(0, 1, 0), m); if (b.k === 'sun' && !SOL.hot) { SOL.hot = 1; toast('Ближе нельзя — корабль расплавится! ☀️', 2600); setTimeout(() => { SOL.hot = 0; }, 6000); } }
+  }
+}
+// ближайшее тело к кораблю (для табло и кнопки посадки)
+function solNearShip() { let best = null, alt = 1e30; for (const b of SOL.list) { const a = SP3.pos.distanceTo(b.pos) - b.R; if (a < alt) { alt = a; best = b; } } return { b: best, alt }; }
+function solLand() {
+  const N = solNearShip(), b = N.b;
+  if (b.k === 'earth') { spHome(); return; }
+  if (b.gas) { toast('На ' + (b.k === 'jupiter' ? 'Юпитер' : b.k === 'saturn' ? 'Сатурн' : b.k === 'uranus' ? 'Уран' : 'Нептун') + ' сесть нельзя: у него нет твёрдой поверхности, только газ и облака. Корабль утонул бы и был раздавлен.', 6000); return; }
+  if (b.k === 'sun') { toast('На Солнце сесть нельзя — это раскалённый шар газа, 5 500 градусов!', 4500); return; }
+  solCard(null); spMoonLand(b.k);
+}
+// ---------- карточка планеты: характеристики и факты для детей ----------
+function solCardHtml(b, fi, extra) {
+  const rows = b.i.concat([['Твой вес здесь', (b.g >= 10 ? Math.round(30 * b.g) : (30 * b.g).toFixed(1).replace('.', ',')) + ' кг вместо 30']]).map((r) => '<div><i>' + r[0] + '</i>' + r[1] + '</div>').join('');
+  return '<div class="h"><b>' + b.n + '</b><span>' + b.t + '</span><button class="x" data-a="x">✕</button></div><div class="g">' + rows + '</div><p>💡 ' + b.f[fi % b.f.length] + '</p><div class="r"><button data-a="f">💡 Ещё факт</button>' + (extra || '') + '</div>';
+}
+function solCss() {
+  if (SOL.css) return; SOL.css = 1; const st = document.createElement('style');
+  st.textContent = '.solCard{pointer-events:auto;box-sizing:border-box;padding:12px 14px;border-radius:18px;background:rgba(10,12,22,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font:14px/1.3 system-ui,sans-serif;overflow:auto}.solCard .h{display:flex;align-items:baseline;gap:8px}.solCard .h b{font-size:20px}.solCard .h span{opacity:.7;flex:1}.solCard button{height:38px;padding:0 14px;border-radius:999px;border:0;font-size:14px;font-weight:700;color:#fff;background:#3a3f55;touch-action:manipulation}.solCard button.go{background:#ff4f9a}.solCard .x{width:38px;padding:0}.solCard .g{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:8px 0}.solCard .g i{display:block;font-style:normal;font-size:11px;opacity:.6}.solCard p{margin:6px 0 10px;font-size:14px}.solCard .r{display:flex;gap:8px;flex-wrap:wrap}' +
+    '#solInfo{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(430px,58vw);max-height:62%}#solInfo[hidden],#solMap[hidden],#solMCard[hidden]{display:none}' +
+    '#solMap{position:absolute;inset:0;pointer-events:auto;touch-action:none;z-index:3}#solTop{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:8px;align-items:center;pointer-events:none}#solTop b{flex:1;font-size:17px;text-shadow:0 2px 8px #000}#solTop button,#solChips button{pointer-events:auto;height:40px;padding:0 14px;border-radius:999px;border:0;font-size:14px;font-weight:700;color:#fff;background:rgba(30,34,52,.8);touch-action:manipulation}' +
+    '#solLab{position:absolute;inset:0;pointer-events:none;overflow:hidden}#solLab div{position:absolute;transform:translate(-50%,10px);font-size:12px;font-weight:700;text-shadow:0 1px 4px #000,0 0 8px #000;white-space:nowrap;opacity:.9}#solLab div.on{color:#ff9ac6}' +
+    '#solChips{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;overflow-x:auto;pointer-events:auto;touch-action:pan-x;padding-bottom:2px}#solChips button{flex:none;height:36px}#solChips button.on{background:#ff4f9a}#solMCard{position:absolute;right:10px;top:58px;width:min(330px,46vw);max-height:calc(100% - 118px)}#solCred{position:absolute;left:12px;top:52px;font-size:10px;opacity:.5;pointer-events:none}' +
+    '#spUI.map>#spBtns,#spUI.map>#spInfo,#spUI.map>#spThr,#spUI.map>#solInfo{display:none!important}@media (max-height:560px){#solInfo{width:min(560px,86vw);max-height:46%}.solCard .g{grid-template-columns:repeat(3,1fr);gap:2px 10px;margin:4px 0}.solCard .h b{font-size:17px}.solCard p{margin:4px 0 6px}}@media (max-height:430px){.solCard{font-size:12px;padding:8px 10px}.solCard .h b{font-size:16px}.solCard p{font-size:12px}.solCard button{height:34px}#solMCard{top:52px}}';
+  document.head.appendChild(st);
+}
+function solCardBind(el, onAct) { el.addEventListener('pointerdown', (e) => { e.stopPropagation(); const t = e.target.closest ? e.target.closest('button') : null; if (t && t.dataset.a) { e.preventDefault(); onAct(t.dataset.a); } }); ['touchstart', 'wheel'].forEach((n) => el.addEventListener(n, (e) => e.stopPropagation(), { passive: true })); }
+function solCard(key) {   // карточка в полёте (снизу по центру)
+  solCss(); const U = spUI();
+  if (!SOL.info) { const d = document.createElement('div'); d.id = 'solInfo'; d.className = 'solCard'; d.hidden = true; U.root.appendChild(d); SOL.info = d; solCardBind(d, (a) => { if (a === 'x') solCard(null); else if (a === 'f') { SOL.infoF++; solCard(SOL.infoK); } }); }
+  if (!key) { SOL.info.hidden = true; SOL.infoK = null; return; }
+  if (SOL.infoK !== key) { SOL.infoK = key; SOL.infoF = 0; }
+  SOL.info.innerHTML = solCardHtml(SOL.B[key], SOL.infoF); SOL.info.hidden = false;
+}
+
+// ================= КАРТА: Солнечная система в 3D =================
+const solDispR = (r) => 30 * Math.pow(r, 0.55);
+function solDisp(ecl, out) { const r = Math.hypot(ecl[0], ecl[1], ecl[2]) || 1e-9, k = solDispR(r) / r; return out.set(ecl[0] * k, ecl[2] * k, -ecl[1] * k); }
+function solMapBuild() {
+  solCss(); const U = spUI();
+  const M = SOL.map = { sc: new THREE.Scene(), cam: new THREE.PerspectiveCamera(50, 1, 0.5, 8000), yaw: 0.5, pitch: 0.85, dist: 170, foc: new THREE.Vector3(), it: {}, T: solNowT(), play: true, sel: null, f: 0 };
+  const sk = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.MeshBasicMaterial({ map: SP3.tex.stars, side: THREE.BackSide, depthWrite: false, color: 0x777777 })); M.sc.add(sk); M.sky = sk;
+  const el = document.createElement('div'); el.id = 'solMap'; el.hidden = true;
+  el.innerHTML = '<div id="solLab"></div><div id="solTop"><b>🗺 Карта: Солнечная система</b><button data-a="play">⏸ Орбиты</button><button data-a="close">✕ Закрыть</button></div><div id="solCred">Положение планет — на сегодня. Расстояния на карте сжаты. Текстуры: Solar System Scope (CC BY 4.0), NASA</div><div id="solMCard" class="solCard" hidden></div><div id="solChips"></div>';
+  U.root.appendChild(el); M.el = el; M.lab = el.querySelector('#solLab'); M.card = el.querySelector('#solMCard'); M.chips = el.querySelector('#solChips');
+  const toMap = (v) => new THREE.Vector3(v[0], v[2], -v[1]);
+  SOL.list.forEach((b) => {
+    const Rd = b.k === 'sun' ? 5.5 : b.k === 'moon' ? 0.3 : 0.85 * Math.pow(b.R / 6371, 0.42);
+    const o = solBody(b, Rd); M.sc.add(o.g); const it = M.it[b.k] = { b, o, Rd, p: new THREE.Vector3() };
+    solSetAxis(o, toMap(b.k === 'earth' ? solAxisEcl({ tilt: 23.44, az: 1.2 }) : solAxisEcl(b)).normalize(), new THREE.Vector3(1, 0, 0));
+    if (b.k === 'earth' || b.k === 'moon') { const t = b.k === 'earth' ? SP3.tex.day : SP3.tex.moonT; o.mat.uniforms.uMap.value = t; o.mat.uniforms.uHas.value = t ? 1 : 0; if (b.k === 'earth') { o.mat.uniforms.uAtm.value.set(0.35, 0.6, 1); o.mat.uniforms.uAtmK.value = 0.6; } }
+    if (b.el) {   // эллипс орбиты
+      const pts = [], N = 256, a = b.el[0], e = b.el[1], I = b.el[2] * DEG, lp = b.el[4] * DEG, ln = b.el[5] * DEG, w = lp - ln, cw = Math.cos(w), sw = Math.sin(w), cO = Math.cos(ln), sO = Math.sin(ln), ci = Math.cos(I), si = Math.sin(I), v = new THREE.Vector3();
+      for (let i = 0; i <= N; i++) { const E = i / N * Math.PI * 2, xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E); pts.push(solDisp([(cw * cO - sw * sO * ci) * xp + (-sw * cO - cw * sO * ci) * yp, (cw * sO + sw * cO * ci) * xp + (-sw * sO + cw * cO * ci) * yp, sw * si * xp + cw * si * yp], v).clone()); }
+      const ln2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: b.col, transparent: true, opacity: 0.45 })); M.sc.add(ln2); it.orb = ln2;
+    }
+    const lab = document.createElement('div'); lab.textContent = b.n; M.lab.appendChild(lab); it.lab = lab;
+    const ch = document.createElement('button'); ch.textContent = b.n; ch.dataset.k = b.k; M.chips.appendChild(ch); it.chip = ch;
+  });
+  { const pts = []; for (let i = 0; i <= 64; i++) pts.push(new THREE.Vector3(Math.cos(i / 64 * 6.2832) * 2.2, 0, Math.sin(i / 64 * 6.2832) * 2.2)); M.moonOrb = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x999999, transparent: true, opacity: 0.4 })); M.sc.add(M.moonOrb); }
+  // корабль на карте
+  M.ship = new THREE.Sprite(new THREE.SpriteMaterial({ map: SP3.sun.material.map, color: 0x7dffb0, blending: THREE.AdditiveBlending, depthTest: false, transparent: true })); M.ship.scale.setScalar(2.2); M.sc.add(M.ship);
+  const shipLab = document.createElement('div'); shipLab.textContent = '🚀 мы здесь'; shipLab.style.color = '#7dffb0'; M.lab.appendChild(shipLab); M.shipLab = shipLab;
+  // жесты: один палец — вращение, два — масштаб, касание — выбор
+  const P = new Map(); let pinch = 0, moved = 0, t0 = 0;
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) {} P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) { moved = 0; t0 = performance.now(); } if (P.size === 2) { const a = [...P.values()]; pinch = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); } });
+  el.addEventListener('pointermove', (e) => {
+    const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (P.size === 1) { M.yaw -= dx * 0.006; M.pitch = Math.max(0.08, Math.min(1.5, M.pitch + dy * 0.005)); }
+    else if (P.size === 2) { const a = [...P.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (pinch > 0) M.dist = Math.max(12, Math.min(900, M.dist * pinch / Math.max(1, d))); pinch = d; }
+  });
+  const up = (e) => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (P.size === 0 && moved < 10 && performance.now() - t0 < 500) solMapPick(e.clientX, e.clientY); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', (e) => P.delete(e.pointerId));
+  el.addEventListener('wheel', (e) => { e.preventDefault(); M.dist = Math.max(12, Math.min(900, M.dist * (e.deltaY > 0 ? 1.12 : 0.89))); }, { passive: false });
+  el.querySelector('#solTop').addEventListener('pointerdown', (e) => { const t = e.target.closest('button'); if (!t) return; e.stopPropagation(); e.preventDefault(); if (t.dataset.a === 'close') solMapClose(); else { M.play = !M.play; t.textContent = M.play ? '⏸ Орбиты' : '▶ Орбиты'; } });
+  M.chips.addEventListener('pointerdown', (e) => { e.stopPropagation(); const t = e.target.closest('button'); if (t) { M.chipK = t.dataset.k; M.chipX = e.clientX; } });
+  M.chips.addEventListener('pointerup', (e) => { e.stopPropagation(); if (M.chipK && Math.abs(e.clientX - M.chipX) < 10) solMapSel(M.chipK); M.chipK = null; });
+  solCardBind(M.card, (a) => { if (a === 'x') solMapSel(null); else if (a === 'f') { M.f++; solMapCard(); } else if (a === 'go') { const k = M.sel; solMapClose(); solFly(k); } });
+}
+function solMapCard() {
+  const M = SOL.map; if (!M.sel) { M.card.hidden = true; return; }
+  const b = SOL.B[M.sel], d = SP3.pos.distanceTo(b.pos) - b.R, lt = d / 299792.458;
+  const far = '<div class="g"><div><i>Сейчас до цели</i>' + spFmt(Math.max(0, d)) + ' км</div><div><i>Свет летит</i>' + (lt < 90 ? Math.max(1, Math.round(lt)) + ' с' : lt < 5400 ? Math.round(lt / 60) + ' мин' : (lt / 3600).toFixed(1).replace('.', ',') + ' ч') + '</div></div>';
+  M.card.innerHTML = solCardHtml(b, M.f, '<button class="go" data-a="go">🚀 Полететь</button>').replace('<p>', far + '<p>'); M.card.hidden = false;
+}
+function solMapSel(k) { const M = SOL.map; M.sel = k; M.f = 0; for (const key in M.it) { M.it[key].chip.classList.toggle('on', key === k); M.it[key].lab.classList.toggle('on', key === k); } solMapCard(); if (k) { const it = M.it[k]; M.dist = Math.min(M.dist, Math.max(14, it.Rd * 9 + (k === 'sun' ? 60 : 12))); } }
+function solMapPick(x, y) {
+  const M = SOL.map, r = M.el.getBoundingClientRect(); let best = null, bd = 1e9;
+  for (const k in M.it) { const it = M.it[k]; if (it.sx === undefined || it.hid) continue; const d = Math.hypot(x - r.left - it.sx, y - r.top - it.sy) - (it.sr || 0); if (d < 30 && d < bd) { bd = d; best = k; } }
+  if (best) solMapSel(best);
+}
+function solMapOpen() { if (!SOL.built || SPC.ph !== 'cruise') return; if (!SOL.map) solMapBuild(); const M = SOL.map; M.T = solNowT(); SOL.mapOn = true; M.el.hidden = false; spUI().root.classList.add('map'); solMapSel(M.sel); toast('Выбери планету и нажми «Полететь»', 2600); }
+function solMapClose() { SOL.mapOn = false; if (SOL.map) SOL.map.el.hidden = true; spUI().root.classList.remove('map'); }
+function solMapFrame(dt) {
+  const M = SOL.map, W = app.clientWidth || 360, H = app.clientHeight || 640, tmp = new THREE.Vector3();
+  if (M.play) M.T += dt / 14 / 100;   // год Земли — за 14 секунд
+  SOL.spin += dt;
+  const eE = solEcl(SOL.B.earth.el, M.T), earthP = solDisp(eE, new THREE.Vector3()), mA = (M.T * 36525 / 27.32) * Math.PI * 2;
+  for (const k in M.it) {
+    const it = M.it[k], b = it.b;
+    if (k === 'sun') it.p.set(0, 0, 0); else if (k === 'earth') it.p.copy(earthP); else if (k === 'moon') it.p.set(earthP.x + Math.cos(mA) * 2.2, earthP.y, earthP.z - Math.sin(mA) * 2.2); else solDisp(solEcl(b.el, M.T), it.p);
+    it.o.g.position.copy(it.p); it.o.mesh.rotation.y = SOL.spin * b.w * 4;
+    const U = it.o.mat.uniforms;
+    if (U.uSun) { tmp.copy(it.p).negate().normalize(); U.uSun.value.copy(tmp); U.uC.value.copy(it.p); U.uR.value = it.Rd; if (it.o.rmat) { it.o.rmat.uniforms.uSun.value.copy(tmp); it.o.rmat.uniforms.uC.value.copy(it.p); it.o.rmat.uniforms.uR.value = it.Rd; } } else U.uT.value = SOL.spin;
+  }
+  M.moonOrb.position.copy(earthP);
+  // корабль: рядом с ближайшим телом
+  { const N = solNearShip(), it = M.it[N.b.k]; M.ship.position.copy(it.p).add(tmp.set(it.Rd * 1.5 + 0.6, it.Rd * 0.9 + 0.4, 0)); }
+  const foc = M.sel ? M.it[M.sel].p : tmp.set(0, 0, 0); M.foc.lerp(foc, Math.min(1, dt * 4));
+  const cp = Math.cos(M.pitch), cam = M.cam; cam.position.set(M.foc.x + M.dist * cp * Math.sin(M.yaw), M.foc.y + M.dist * Math.sin(M.pitch), M.foc.z + M.dist * cp * Math.cos(M.yaw)); cam.lookAt(M.foc);
+  cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); M.sky.position.copy(cam.position);
+  const R = renderer; R.autoClear = true; R.setClearColor(0x000000, 1); R.render(M.sc, cam);
+  const put = (p, lab, it, Rd) => { tmp.copy(p).project(cam); const hid = tmp.z > 1 || Math.abs(tmp.x) > 1.1 || Math.abs(tmp.y) > 1.1; lab.style.display = hid ? 'none' : ''; const sx = (tmp.x * 0.5 + 0.5) * W, sy = (-tmp.y * 0.5 + 0.5) * H, sr = Rd / Math.max(1e-3, cam.position.distanceTo(p)) / Math.tan(cam.fov * DEG / 2) * H / 2; lab.style.left = sx + 'px'; lab.style.top = (sy + sr) + 'px'; if (it) { it.sx = sx; it.sy = sy; it.sr = sr; it.hid = hid; } };
+  for (const k in M.it) put(M.it[k].p, M.it[k].lab, M.it[k], M.it[k].Rd);
+  put(M.ship.position, M.shipLab, null, 0.5);
+}
+try { window.SOL = SOL; window.solFly = solFly; window.solMapOpen = solMapOpen; window.solMapSel = solMapSel; } catch (e) {}
 
 // бег: процедурный цикл (мировые повороты от позы покоя), общий для всех персонажей
 const RUN_G = {"N":32,"cyc":1.32,"cap":3.2,"D":[0.0,0.0312,0.0625,0.0938,0.125,0.1562,0.1875,0.2188,0.25,0.2812,0.3125,0.3438,0.375,0.4062,0.4375,0.4688,0.5,0.5312,0.5625,0.5938,0.625,0.6562,0.6875,0.7188,0.75,0.7812,0.8125,0.8438,0.875,0.9062,0.9375,0.9688,1.0],"hy":[-0.028,-0.0271,-0.0245,-0.0206,-0.016,-0.0114,-0.0075,-0.0049,-0.004,-0.0049,-0.0075,-0.0114,-0.016,-0.0206,-0.0245,-0.0271,-0.028,-0.0271,-0.0245,-0.0206,-0.016,-0.0114,-0.0075,-0.0049,-0.004,-0.0049,-0.0075,-0.0114,-0.016,-0.0206,-0.0245,-0.0271],"hz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bones":["Hips","LeftUpLeg","LeftLeg","LeftFoot","LeftToeBase","RightUpLeg","RightLeg","RightFoot","RightToeBase","Spine","Spine1","Spine2","LeftArm","LeftForeArm","Neck","Head","RightArm","RightForeArm"],"q":[[[0.0,0.0,-0.0349,0.9994],[0.0,0.0,0.1392,0.9903],[0.0,0.0,-0.309,0.9511],[0.0,0.0,0.1564,0.9877],[0.0,0.0,0.0,1.0],[0.0,0.0,0.1392,0.9903],[0.0,0.0,0.7314,-0.682],[0.0,0.0,0.3165,0.9486],[0.0,0.0,0.0,1.0],[0.0,0.0,-0.0349,0.9994],[0.0,0.0,-0.0175,0.9998],[0.0,0.0,-0.0175,0.9998],[0.0522,0.0037,0.139,0.9889],[0.0493,0.1228,0.6455,0.7522],[0.0,0.0,0.0523,0.9986],[0.0,0.0,0.0436,0.999],[-0.0522,-0.0037,0.139,0.9889],[-0.0493,-0.1228,0.6455,0.7522]],[[-0.0004,0.0102,-0.0349,0.9993],[-0.0001,-0.0102,0.0749,0.9971],[0.0,0.0,-0.3068,0.9518],[0.0,0.0,0.1828,0.9832],[0.0,0.0,0.0136,0.9999],[-0.0014,-0.0101,0.2029,0.9791],[0.0,0.0,0.7214,-0.6925],[0.0,0.0,0.2825,0.9593],[0.0,0.0,0.0,1.0],[0.0007,-0.0071,-0.0349,0.9994],[0.0018,-0.0114,-0.0175,0.9998],[0.0016,-0.0084,-0.0175,0.9998],[0.0523,0.0001,0.206,0.9772],[0.0679,0.1136,0.6607,0.7389],[-0.0016,0.0101,0.0523,0.9986],[-0.0004,0.0068,0.0436,0.999],[-0.0518,-0.0072,0.0714,0.9961],[-0.0296,-0.129,0.63,0.7653]],[[-0.0007,0.02,-0.0349,0.9992],[0.0011,-0.02,0.0127,0.9997],[0.0,0.0,-0.3002,0.9539],[0.0,0.0,0.2068,0.9784],[0.0,0.0,0.0267,0.9996],[-0.0039,-0.0196,0.2633,0.9645],[-0.0,-0.0,0.6914,-0.7225],[0.0,0.0,0.237,0.9715],[0.0,0.0,0.0,1.0],[0.0015,-0.0139,-0.0349,0.9993],[0.0036,-0.0224,-0.0174,0.9996],[0.0032,-0.0164,-0.0174,0.9997],[0.0522,-0.0033,0.2695,0.9616],[0.0841,0.1021,0.6751,0.7258],[-0.0031,0.0198,0.0523,0.9984],[-0.0008,0.0133,0.0436,0.999],[-0.0513,-0.0106,0.006,0.9986],[-0.0099,-0.132,0.6148,0.7775]],[[-0.001,0.0291,-0.0349,0.999],[0.0033,-0.0289,-0.0446,0.9986],[0.0,0.0,-0.2894,0.9572],[0.0,0.0,0.2294,0.9733],[0.0,0.0,0.0388,0.9992],[-0.0073,-0.0282,0.3181,0.9476],[-0.0,-0.0,0.6408,-0.7677],[0.0,0.0,0.1819,0.9833],[0.0,0.0,0.0,1.0],[0.0021,-0.0202,-0.0349,0.9992],[0.0052,-0.0326,-0.0174,0.9993],[0.0046,-0.0238,-0.0174,0.9996],[0.0519,-0.0065,0.327,0.9436],[0.0975,0.0895,0.6881,0.7134],[-0.0045,0.0287,0.0523,0.9982],[-0.0012,0.0194,0.0436,0.9989],[-0.0505,-0.0136,-0.0542,0.9972],[0.0085,-0.1321,0.6006,0.7885]],[[-0.0013,0.037,-0.0349,0.9987],[0.0061,-0.0365,-0.0947,0.9948],[0.0,0.0,-0.2748,0.9615],[0.0,0.0,0.251,0.968],[0.0,0.0,0.0493,0.9988],[-0.0111,-0.0353,0.3652,0.9302],[-0.0,-0.0,0.57,-0.8216],[0.0,0.0,0.12,0.9928],[0.0,0.0,0.0,1.0],[0.0027,-0.0258,-0.0349,0.9991],[0.0066,-0.0414,-0.0174,0.999],[0.0059,-0.0303,-0.0174,0.9994],[0.0515,-0.0092,0.3764,0.925],[0.1076,0.077,0.6993,0.7024],[-0.0058,0.0366,0.0523,0.9979],[-0.0015,0.0246,0.0436,0.9987],[-0.0497,-0.0163,-0.1068,0.9929],[0.0244,-0.13,0.588,0.7979]],[[-0.0015,0.0435,-0.0349,0.9984],[0.0089,-0.0426,-0.1356,0.9898],[0.0,0.0,-0.2569,0.9664],[0.0,0.0,0.2713,0.9625],[0.0,0.0,0.058,0.9983],[-0.0147,-0.0409,0.4031,0.9141],[-0.0,-0.0,0.4815,-0.8765],[0.0,0.0,0.0548,0.9985],[0.0,0.0,0.0,1.0],[0.0032,-0.0303,-0.0349,0.9989],[0.0077,-0.0487,-0.0174,0.9986],[0.0069,-0.0356,-0.0174,0.9992],[0.0511,-0.0114,0.4162,0.9078],[0.1148,0.0659,0.7084,0.6933],[-0.0068,0.043,0.0523,0.9977],[-0.0018,0.029,0.0436,0.9986],[-0.049,-0.0184,-0.1498,0.9873],[0.0373,-0.127,0.5776,0.8055]],[[-0.0017,0.0483,-0.0349,0.9982],[0.0113,-0.047,-0.1658,0.985],[0.0,0.0,-0.2365,0.9716],[0.0,0.0,0.2891,0.9573],[0.0,0.0,0.0645,0.9979],[-0.0178,-0.045,0.4309,0.9011],[-0.0,-0.0,0.3806,-0.9248],[0.0,0.0,-0.0093,1.0],[0.0,0.0,0.0,1.0],[0.0035,-0.0337,-0.0349,0.9988],[0.0086,-0.0541,-0.0174,0.9983],[0.0077,-0.0396,-0.0174,0.999],[0.0507,-0.0131,0.4452,0.8939],[0.1193,0.0572,0.7151,0.6864],[-0.0076,0.0478,0.0523,0.9975],[-0.002,0.0322,0.0436,0.9985],[-0.0484,-0.02,-0.1816,0.982],[0.0466,-0.1239,0.5698,0.8111]],[[-0.0018,0.0513,-0.0349,0.9981],[0.013,-0.0497,-0.1843,0.9815],[0.0,0.0,-0.2141,0.9768],[0.0,0.0,0.3024,0.9532],[0.0,0.0,0.0684,0.9977],[-0.0198,-0.0474,0.4477,0.8927],[-0.0,-0.0,0.2767,-0.9609],[0.0,0.0,-0.0673,0.9977],[0.0,0.0,0.0,1.0],[0.0038,-0.0357,-0.0349,0.9987],[0.0091,-0.0575,-0.0174,0.9982],[0.0082,-0.042,-0.0174,0.9989],[0.0504,-0.0141,0.4629,0.8849],[0.1218,0.0517,0.7192,0.6821],[-0.008,0.0507,0.0523,0.9973],[-0.0021,0.0342,0.0436,0.9985],[-0.048,-0.021,-0.2011,0.9782],[0.0522,-0.1216,0.5649,0.8145]],[[-0.0018,0.0523,-0.0349,0.998],[0.0135,-0.0506,-0.1905,0.9803],[0.0,0.0,-0.1908,0.9816],[0.0,0.0,0.309,0.9511],[0.0,0.0,0.0698,0.9976],[-0.0204,-0.0482,0.4534,0.8898],[-0.0,-0.0,0.1908,-0.9816],[0.0,0.0,-0.1097,0.994],[0.0,0.0,0.0,1.0],[0.0038,-0.0364,-0.0349,0.9987],[0.0093,-0.0586,-0.0174,0.9981],[0.0083,-0.0428,-0.0174,0.9989],[0.0503,-0.0144,0.4688,0.8817],[0.1226,0.0498,0.7206,0.6807],[-0.0082,0.0517,0.0523,0.9973],[-0.0021,0.0348,0.0436,0.9984],[-0.0478,-0.0213,-0.2076,0.9768],[0.0541,-0.1208,0.5633,0.8156]],[[-0.0018,0.0513,-0.0349,0.9981],[0.013,-0.0497,-0.1843,0.9815],[0.0,0.0,-0.2767,0.9609],[0.0,0.0,0.2235,0.9747],[0.0,0.0,0.0684,0.9977],[-0.0198,-0.0474,0.4477,0.8927],[-0.0,-0.0,0.2141,-0.9768],[0.0,0.0,-0.1599,0.9871],[0.0,0.0,0.0,1.0],[0.0038,-0.0357,-0.0349,0.9987],[0.0091,-0.0575,-0.0174,0.9982],[0.0082,-0.042,-0.0174,0.9989],[0.0504,-0.0141,0.4629,0.8849],[0.1218,0.0517,0.7192,0.6821],[-0.008,0.0507,0.0523,0.9973],[-0.0021,0.0342,0.0436,0.9985],[-0.048,-0.021,-0.2011,0.9782],[0.0522,-0.1216,0.5649,0.8145]],[[-0.0017,0.0483,-0.0349,0.9982],[0.0113,-0.047,-0.1658,0.985],[0.0,0.0,-0.3806,0.9248],[0.0,0.0,0.2633,0.9647],[0.0,0.0,0.0645,0.9979],[-0.0178,-0.045,0.4309,0.9011],[-0.0,-0.0,0.2365,-0.9716],[0.0,0.0,-0.1289,0.9917],[0.0,0.0,0.0,1.0],[0.0035,-0.0337,-0.0349,0.9988],[0.0086,-0.0541,-0.0174,0.9983],[0.0077,-0.0396,-0.0174,0.999],[0.0507,-0.0131,0.4452,0.8939],[0.1193,0.0572,0.7151,0.6864],[-0.0076,0.0478,0.0523,0.9975],[-0.002,0.0322,0.0436,0.9985],[-0.0484,-0.02,-0.1816,0.982],[0.0466,-0.1239,0.5698,0.8111]],[[-0.0015,0.0435,-0.0349,0.9984],[0.0089,-0.0426,-0.1356,0.9898],[0.0,0.0,-0.4815,0.8765],[0.0,0.0,0.2984,0.9544],[0.0,0.0,0.058,0.9983],[-0.0147,-0.0409,0.4031,0.9141],[-0.0,-0.0,0.2569,-0.9664],[0.0,0.0,-0.0903,0.9959],[0.0,0.0,0.0,1.0],[0.0032,-0.0303,-0.0349,0.9989],[0.0077,-0.0487,-0.0174,0.9986],[0.0069,-0.0356,-0.0174,0.9992],[0.0511,-0.0114,0.4162,0.9078],[0.1148,0.0659,0.7084,0.6933],[-0.0068,0.043,0.0523,0.9977],[-0.0018,0.029,0.0436,0.9986],[-0.049,-0.0184,-0.1498,0.9873],[0.0373,-0.127,0.5776,0.8055]],[[-0.0013,0.037,-0.0349,0.9987],[0.0061,-0.0365,-0.0947,0.9948],[0.0,0.0,-0.57,0.8216],[0.0,0.0,0.3253,0.9456],[0.0,0.0,0.0493,0.9988],[-0.0111,-0.0353,0.3652,0.9302],[-0.0,-0.0,0.2748,-0.9615],[0.0,0.0,-0.0456,0.999],[0.0,0.0,0.0,1.0],[0.0027,-0.0258,-0.0349,0.9991],[0.0066,-0.0414,-0.0174,0.999],[0.0059,-0.0303,-0.0174,0.9994],[0.0515,-0.0092,0.3764,0.925],[0.1076,0.077,0.6993,0.7024],[-0.0058,0.0366,0.0523,0.9979],[-0.0015,0.0246,0.0436,0.9987],[-0.0497,-0.0163,-0.1068,0.9929],[0.0244,-0.13,0.588,0.7979]],[[-0.001,0.0291,-0.0349,0.999],[0.0033,-0.0289,-0.0446,0.9986],[0.0,0.0,-0.6408,0.7677],[0.0,0.0,0.3417,0.9398],[0.0,0.0,0.0388,0.9992],[-0.0073,-0.0282,0.3181,0.9476],[-0.0,-0.0,0.2894,-0.9572],[0.0,0.0,0.0035,1.0],[0.0,0.0,0.0,1.0],[0.0021,-0.0202,-0.0349,0.9992],[0.0052,-0.0326,-0.0174,0.9993],[0.0046,-0.0238,-0.0174,0.9996],[0.0519,-0.0065,0.327,0.9436],[0.0975,0.0895,0.6881,0.7134],[-0.0045,0.0287,0.0523,0.9982],[-0.0012,0.0194,0.0436,0.9989],[-0.0505,-0.0136,-0.0542,0.9972],[0.0085,-0.1321,0.6006,0.7885]],[[-0.0007,0.02,-0.0349,0.9992],[0.0011,-0.02,0.0127,0.9997],[0.0,0.0,-0.6914,0.7225],[0.0,0.0,0.3462,0.9382],[0.0,0.0,0.0267,0.9996],[-0.0039,-0.0196,0.2633,0.9645],[-0.0,-0.0,0.3002,-0.9539],[0.0,0.0,0.0549,0.9985],[0.0,0.0,0.0,1.0],[0.0015,-0.0139,-0.0349,0.9993],[0.0036,-0.0224,-0.0174,0.9996],[0.0032,-0.0164,-0.0174,0.9997],[0.0522,-0.0033,0.2695,0.9616],[0.0841,0.1021,0.6751,0.7258],[-0.0031,0.0198,0.0523,0.9984],[-0.0008,0.0133,0.0436,0.999],[-0.0513,-0.0106,0.006,0.9986],[-0.0099,-0.132,0.6148,0.7775]],[[-0.0004,0.0102,-0.0349,0.9993],[-0.0001,-0.0102,0.0749,0.9971],[-0.0,-0.0,-0.7214,0.6925],[0.0,0.0,0.3378,0.9412],[0.0,0.0,0.0136,0.9999],[-0.0014,-0.0101,0.2029,0.9791],[-0.0,-0.0,0.3068,-0.9518],[0.0,0.0,0.1066,0.9943],[0.0,0.0,0.0,1.0],[0.0007,-0.0071,-0.0349,0.9994],[0.0018,-0.0114,-0.0175,0.9998],[0.0016,-0.0084,-0.0175,0.9998],[0.0523,0.0001,0.206,0.9772],[0.0679,0.1136,0.6607,0.7389],[-0.0016,0.0101,0.0523,0.9986],[-0.0004,0.0068,0.0436,0.999],[-0.0518,-0.0072,0.0714,0.9961],[-0.0296,-0.129,0.63,0.7653]],[[-0.0,0.0,-0.0349,0.9994],[-0.0,-0.0,0.1392,0.9903],[-0.0,-0.0,-0.7314,0.682],[0.0,0.0,0.3165,0.9486],[0.0,0.0,0.0,1.0],[-0.0,-0.0,0.1392,0.9903],[-0.0,-0.0,0.309,-0.9511],[0.0,0.0,0.1564,0.9877],[0.0,0.0,0.0,1.0],[0.0,-0.0,-0.0349,0.9994],[0.0,-0.0,-0.0175,0.9998],[0.0,-0.0,-0.0175,0.9998],[0.0522,0.0037,0.139,0.9889],[0.0493,0.1228,0.6455,0.7522],[-0.0,0.0,0.0523,0.9986],[-0.0,0.0,0.0436,0.999],[-0.0522,-0.0037,0.139,0.9889],[-0.0493,-0.1228,0.6455,0.7522]],[[0.0004,-0.0102,-0.0349,0.9993],[0.0014,0.0101,0.2029,0.9791],[-0.0,-0.0,-0.7214,0.6925],[0.0,0.0,0.2825,0.9593],[0.0,0.0,0.0,1.0],[0.0001,0.0102,0.0749,0.9971],[-0.0,-0.0,0.3068,-0.9518],[0.0,0.0,0.1828,0.9832],[0.0,0.0,0.0136,0.9999],[-0.0007,0.0071,-0.0349,0.9994],[-0.0018,0.0114,-0.0175,0.9998],[-0.0016,0.0084,-0.0175,0.9998],[0.0518,0.0072,0.0714,0.9961],[0.0296,0.129,0.63,0.7653],[0.0016,-0.0101,0.0523,0.9986],[0.0004,-0.0068,0.0436,0.999],[-0.0523,-0.0001,0.206,0.9772],[-0.0679,-0.1136,0.6607,0.7389]],[[0.0007,-0.02,-0.0349,0.9992],[0.0039,0.0196,0.2633,0.9645],[0.0,0.0,-0.6914,0.7225],[0.0,0.0,0.237,0.9715],[0.0,0.0,0.0,1.0],[-0.0011,0.02,0.0127,0.9997],[-0.0,-0.0,0.3002,-0.9539],[0.0,0.0,0.2068,0.9784],[0.0,0.0,0.0267,0.9996],[-0.0015,0.0139,-0.0349,0.9993],[-0.0036,0.0224,-0.0174,0.9996],[-0.0032,0.0164,-0.0174,0.9997],[0.0513,0.0106,0.006,0.9986],[0.0099,0.132,0.6148,0.7775],[0.0031,-0.0198,0.0523,0.9984],[0.0008,-0.0133,0.0436,0.999],[-0.0522,0.0033,0.2695,0.9616],[-0.0841,-0.1021,0.6751,0.7258]],[[0.001,-0.0291,-0.0349,0.999],[0.0073,0.0282,0.3181,0.9476],[0.0,0.0,-0.6408,0.7677],[0.0,0.0,0.1819,0.9833],[0.0,0.0,0.0,1.0],[-0.0033,0.0289,-0.0446,0.9986],[-0.0,-0.0,0.2894,-0.9572],[0.0,0.0,0.2294,0.9733],[0.0,0.0,0.0388,0.9992],[-0.0021,0.0202,-0.0349,0.9992],[-0.0052,0.0326,-0.0174,0.9993],[-0.0046,0.0238,-0.0174,0.9996],[0.0505,0.0136,-0.0542,0.9972],[-0.0085,0.1321,0.6006,0.7885],[0.0045,-0.0287,0.0523,0.9982],[0.0012,-0.0194,0.0436,0.9989],[-0.0519,0.0065,0.327,0.9436],[-0.0975,-0.0895,0.6881,0.7134]],[[0.0013,-0.037,-0.0349,0.9987],[0.0111,0.0353,0.3652,0.9302],[0.0,0.0,-0.57,0.8216],[0.0,0.0,0.12,0.9928],[0.0,0.0,0.0,1.0],[-0.0061,0.0365,-0.0947,0.9948],[-0.0,-0.0,0.2748,-0.9615],[0.0,0.0,0.251,0.968],[0.0,0.0,0.0493,0.9988],[-0.0027,0.0258,-0.0349,0.9991],[-0.0066,0.0414,-0.0174,0.999],[-0.0059,0.0303,-0.0174,0.9994],[0.0497,0.0163,-0.1068,0.9929],[-0.0244,0.13,0.588,0.7979],[0.0058,-0.0366,0.0523,0.9979],[0.0015,-0.0246,0.0436,0.9987],[-0.0515,0.0092,0.3764,0.925],[-0.1076,-0.077,0.6993,0.7024]],[[0.0015,-0.0435,-0.0349,0.9984],[0.0147,0.0409,0.4031,0.9141],[0.0,0.0,-0.4815,0.8765],[0.0,0.0,0.0548,0.9985],[0.0,0.0,0.0,1.0],[-0.0089,0.0426,-0.1356,0.9898],[-0.0,-0.0,0.2569,-0.9664],[0.0,0.0,0.2713,0.9625],[0.0,0.0,0.058,0.9983],[-0.0032,0.0303,-0.0349,0.9989],[-0.0077,0.0487,-0.0174,0.9986],[-0.0069,0.0356,-0.0174,0.9992],[0.049,0.0184,-0.1498,0.9873],[-0.0373,0.127,0.5776,0.8055],[0.0068,-0.043,0.0523,0.9977],[0.0018,-0.029,0.0436,0.9986],[-0.0511,0.0114,0.4162,0.9078],[-0.1148,-0.0659,0.7084,0.6933]],[[0.0017,-0.0483,-0.0349,0.9982],[0.0178,0.045,0.4309,0.9011],[0.0,0.0,-0.3806,0.9248],[0.0,0.0,-0.0093,1.0],[0.0,0.0,0.0,1.0],[-0.0113,0.047,-0.1658,0.985],[-0.0,-0.0,0.2365,-0.9716],[0.0,0.0,0.2891,0.9573],[0.0,0.0,0.0645,0.9979],[-0.0035,0.0337,-0.0349,0.9988],[-0.0086,0.0541,-0.0174,0.9983],[-0.0077,0.0396,-0.0174,0.999],[0.0484,0.02,-0.1816,0.982],[-0.0466,0.1239,0.5698,0.8111],[0.0076,-0.0478,0.0523,0.9975],[0.002,-0.0322,0.0436,0.9985],[-0.0507,0.0131,0.4452,0.8939],[-0.1193,-0.0572,0.7151,0.6864]],[[0.0018,-0.0513,-0.0349,0.9981],[0.0198,0.0474,0.4477,0.8927],[0.0,0.0,-0.2767,0.9609],[0.0,0.0,-0.0673,0.9977],[0.0,0.0,0.0,1.0],[-0.013,0.0497,-0.1843,0.9815],[-0.0,-0.0,0.2141,-0.9768],[0.0,0.0,0.3024,0.9532],[0.0,0.0,0.0684,0.9977],[-0.0038,0.0357,-0.0349,0.9987],[-0.0091,0.0575,-0.0174,0.9982],[-0.0082,0.042,-0.0174,0.9989],[0.048,0.021,-0.2011,0.9782],[-0.0522,0.1216,0.5649,0.8145],[0.008,-0.0507,0.0523,0.9973],[0.0021,-0.0342,0.0436,0.9985],[-0.0504,0.0141,0.4629,0.8849],[-0.1218,-0.0517,0.7192,0.6821]],[[0.0018,-0.0523,-0.0349,0.998],[0.0204,0.0482,0.4534,0.8898],[0.0,0.0,-0.1908,0.9816],[0.0,0.0,-0.1097,0.994],[0.0,0.0,0.0,1.0],[-0.0135,0.0506,-0.1905,0.9803],[-0.0,-0.0,0.1908,-0.9816],[0.0,0.0,0.309,0.9511],[0.0,0.0,0.0698,0.9976],[-0.0038,0.0364,-0.0349,0.9987],[-0.0093,0.0586,-0.0174,0.9981],[-0.0083,0.0428,-0.0174,0.9989],[0.0478,0.0213,-0.2076,0.9768],[-0.0541,0.1208,0.5633,0.8156],[0.0082,-0.0517,0.0523,0.9973],[0.0021,-0.0348,0.0436,0.9984],[-0.0503,0.0144,0.4688,0.8817],[-0.1226,-0.0498,0.7206,0.6807]],[[0.0018,-0.0513,-0.0349,0.9981],[0.0198,0.0474,0.4477,0.8927],[0.0,0.0,-0.2141,0.9768],[0.0,0.0,-0.1599,0.9871],[0.0,0.0,0.0,1.0],[-0.013,0.0497,-0.1843,0.9815],[-0.0,-0.0,0.2767,-0.9609],[0.0,0.0,0.2235,0.9747],[0.0,0.0,0.0684,0.9977],[-0.0038,0.0357,-0.0349,0.9987],[-0.0091,0.0575,-0.0174,0.9982],[-0.0082,0.042,-0.0174,0.9989],[0.048,0.021,-0.2011,0.9782],[-0.0522,0.1216,0.5649,0.8145],[0.008,-0.0507,0.0523,0.9973],[0.0021,-0.0342,0.0436,0.9985],[-0.0504,0.0141,0.4629,0.8849],[-0.1218,-0.0517,0.7192,0.6821]],[[0.0017,-0.0483,-0.0349,0.9982],[0.0178,0.045,0.4309,0.9011],[0.0,0.0,-0.2365,0.9716],[0.0,0.0,-0.1289,0.9917],[0.0,0.0,0.0,1.0],[-0.0113,0.047,-0.1658,0.985],[-0.0,-0.0,0.3806,-0.9248],[0.0,0.0,0.2633,0.9647],[0.0,0.0,0.0645,0.9979],[-0.0035,0.0337,-0.0349,0.9988],[-0.0086,0.0541,-0.0174,0.9983],[-0.0077,0.0396,-0.0174,0.999],[0.0484,0.02,-0.1816,0.982],[-0.0466,0.1239,0.5698,0.8111],[0.0076,-0.0478,0.0523,0.9975],[0.002,-0.0322,0.0436,0.9985],[-0.0507,0.0131,0.4452,0.8939],[-0.1193,-0.0572,0.7151,0.6864]],[[0.0015,-0.0435,-0.0349,0.9984],[0.0147,0.0409,0.4031,0.9141],[0.0,0.0,-0.2569,0.9664],[0.0,0.0,-0.0903,0.9959],[0.0,0.0,0.0,1.0],[-0.0089,0.0426,-0.1356,0.9898],[-0.0,-0.0,0.4815,-0.8765],[0.0,0.0,0.2984,0.9544],[0.0,0.0,0.058,0.9983],[-0.0032,0.0303,-0.0349,0.9989],[-0.0077,0.0487,-0.0174,0.9986],[-0.0069,0.0356,-0.0174,0.9992],[0.049,0.0184,-0.1498,0.9873],[-0.0373,0.127,0.5776,0.8055],[0.0068,-0.043,0.0523,0.9977],[0.0018,-0.029,0.0436,0.9986],[-0.0511,0.0114,0.4162,0.9078],[-0.1148,-0.0659,0.7084,0.6933]],[[0.0013,-0.037,-0.0349,0.9987],[0.0111,0.0353,0.3652,0.9302],[0.0,0.0,-0.2748,0.9615],[0.0,0.0,-0.0456,0.999],[0.0,0.0,0.0,1.0],[-0.0061,0.0365,-0.0947,0.9948],[-0.0,-0.0,0.57,-0.8216],[0.0,0.0,0.3253,0.9456],[0.0,0.0,0.0493,0.9988],[-0.0027,0.0258,-0.0349,0.9991],[-0.0066,0.0414,-0.0174,0.999],[-0.0059,0.0303,-0.0174,0.9994],[0.0497,0.0163,-0.1068,0.9929],[-0.0244,0.13,0.588,0.7979],[0.0058,-0.0366,0.0523,0.9979],[0.0015,-0.0246,0.0436,0.9987],[-0.0515,0.0092,0.3764,0.925],[-0.1076,-0.077,0.6993,0.7024]],[[0.001,-0.0291,-0.0349,0.999],[0.0073,0.0282,0.3181,0.9476],[0.0,0.0,-0.2894,0.9572],[0.0,0.0,0.0035,1.0],[0.0,0.0,0.0,1.0],[-0.0033,0.0289,-0.0446,0.9986],[-0.0,-0.0,0.6408,-0.7677],[0.0,0.0,0.3417,0.9398],[0.0,0.0,0.0388,0.9992],[-0.0021,0.0202,-0.0349,0.9992],[-0.0052,0.0326,-0.0174,0.9993],[-0.0046,0.0238,-0.0174,0.9996],[0.0505,0.0136,-0.0542,0.9972],[-0.0085,0.1321,0.6006,0.7885],[0.0045,-0.0287,0.0523,0.9982],[0.0012,-0.0194,0.0436,0.9989],[-0.0519,0.0065,0.327,0.9436],[-0.0975,-0.0895,0.6881,0.7134]],[[0.0007,-0.02,-0.0349,0.9992],[0.0039,0.0196,0.2633,0.9645],[0.0,0.0,-0.3002,0.9539],[0.0,0.0,0.0549,0.9985],[0.0,0.0,0.0,1.0],[-0.0011,0.02,0.0127,0.9997],[-0.0,-0.0,0.6914,-0.7225],[0.0,0.0,0.3462,0.9382],[0.0,0.0,0.0267,0.9996],[-0.0015,0.0139,-0.0349,0.9993],[-0.0036,0.0224,-0.0174,0.9996],[-0.0032,0.0164,-0.0174,0.9997],[0.0513,0.0106,0.006,0.9986],[0.0099,0.132,0.6148,0.7775],[0.0031,-0.0198,0.0523,0.9984],[0.0008,-0.0133,0.0436,0.999],[-0.0522,0.0033,0.2695,0.9616],[-0.0841,-0.1021,0.6751,0.7258]],[[0.0004,-0.0102,-0.0349,0.9993],[0.0014,0.0101,0.2029,0.9791],[0.0,0.0,-0.3068,0.9518],[0.0,0.0,0.1066,0.9943],[0.0,0.0,0.0,1.0],[0.0001,0.0102,0.0749,0.9971],[0.0,0.0,0.7214,-0.6925],[0.0,0.0,0.3378,0.9412],[0.0,0.0,0.0136,0.9999],[-0.0007,0.0071,-0.0349,0.9994],[-0.0018,0.0114,-0.0175,0.9998],[-0.0016,0.0084,-0.0175,0.9998],[0.0518,0.0072,0.0714,0.9961],[0.0296,0.129,0.63,0.7653],[0.0016,-0.0101,0.0523,0.9986],[0.0004,-0.0068,0.0436,0.999],[-0.0523,-0.0001,0.206,0.9772],[-0.0679,-0.1136,0.6607,0.7389]]]};
@@ -5854,22 +6250,21 @@ try { window.onPeerEvent = onPeerEvent; } catch (e) {}
 
 try { window.onPeerState = onPeerState; window.netTag = netTag; } catch (e) {}
 
-// ---------- бег: кнопка рядом с джойстиком (или Shift) ----------
+// ---------- бег: джойстик вверх до упора (на компьютере — Shift) ----------
 (() => {
-  const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'runBtn'; btn.className = 'glass'; btn.textContent = '🏃'; btn.hidden = true; btn.setAttribute('aria-label', 'Бег');
-  btn.style.cssText = 'position:absolute;z-index:8;width:58px;height:58px;border-radius:50%;font-size:26px;pointer-events:auto;touch-action:manipulation;transition:background .15s,transform .15s';
-  ($('#hud') || document.body).appendChild(btn);
-  const paint = () => { btn.style.background = S.run ? '#ff4f9a' : ''; btn.style.transform = S.run ? 'scale(1.08)' : ''; };
-  const tog = () => { S.run = !S.run; paint(); toast(S.run ? 'Бег включён 🏃' : 'Шагом', 1200); };
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const now = performance.now(); if (now - (btn._t || 0) < 350) return; btn._t = now; try { audio.unlock(); } catch (x) {} tog(); });
-  addEventListener('keydown', (e) => { if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) { S.run = true; paint(); } });
-  addEventListener('keyup', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { S.run = false; paint(); } });
-  setInterval(() => {
-    const st = $('#stick'), show = !!(st && !st.hidden && ctl.mode === 'walk' && hero.root.parent === scene && !S.busy && !$('#hud').hidden);
-    if (btn.hidden === show) btn.hidden = !show; if (!show) return;
-    const r = st.getBoundingClientRect(), h = $('#hud').getBoundingClientRect(), left = r.left - h.left < h.width / 2;
-    btn.style.left = (left ? r.right - h.left + 10 : r.left - h.left - 68) + 'px'; btn.style.top = (r.bottom - h.top - 62) + 'px';
-  }, 300);
+  const stk = $('#stick'); let held = false, key = false;
+  stk.addEventListener('pointerdown', () => { held = true; }, true);
+  const rel = () => { held = false; }; stk.addEventListener('pointerup', rel, true); stk.addEventListener('pointercancel', rel, true);
+  addEventListener('keydown', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') key = true; });
+  addEventListener('keyup', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') key = false; });
+  let was = false;
+  const tick = () => {
+    const mag = Math.hypot(input.x, input.y), up = held && input.y > 0.6 && mag > (was ? 0.82 : 0.94) && Math.abs(input.x) < 0.45 * input.y + 0.12;
+    const on = up || (key && mag > 0.1);
+    if (on !== was) { was = on; if (on && S.mode === 'walk' && hero.run) toast('Бегу 🏃', 700); }
+    S.run = on; requestAnimationFrame(tick);
+  };
+  tick();
 })();
 
 // ================= ОНЛАЙН, часть 2: клубника, лодка вдвоём, акулы, толчок =================
@@ -6152,6 +6547,7 @@ function onPeerAct(a, d) {
     case 'sync': if (d && d[0] === -777) netExtraRecv(d); else if (d && d[0] >= 100) kartOnSync(d); else carOnSync(d); break;
     case 'snd': if (d && d.length >= 2) { const v = String(d[1]); if (v[0] === 'm') NETX.mid = v.slice(1); tmPeerSnd(+d[0], v); } break;
     case 'rsync': car2OnSync(d); break;
+    case 'spc': case 'spf': case 'spd': case 'spev': spMpRecv(a, d); break;
     case 'tea': templeOnAct(d); break;
     case 'tm': tmOnPeer(d); break;
     case 'outfit': shOnPeerOutfit(d); break;
