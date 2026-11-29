@@ -9,6 +9,26 @@ const SERVER_URL = window.TELL_SERVER_URL ||
     (/onrender\.com$/.test(location.hostname) || location.protocol === 'file:' || location.hostname === 'localhost'
         ? 'https://tell-server.onrender.com'
         : location.origin);
+// Телефоны сервер отдаёт только вошедшим. Поэтому к чтению объявлений, развлечений, карточек и профилей
+// всегда прикладываем ключ входа, если он есть: иначе вошедший человек получил бы ответ «как гость», без номеров.
+(function authOnReads() {
+    const orig = window.fetch.bind(window);
+    const READS = /^\/api\/(listings|services|requests|profile)(\/|\?|$)/;
+    window.fetch = function (input, init) {
+        try {
+            if (typeof input === 'string' && input.startsWith(SERVER_URL + '/api/') && READS.test(input.slice(SERVER_URL.length))
+                && (!init || !init.method || String(init.method).toUpperCase() === 'GET')) {
+                const tok = localStorage.getItem('tell-token');
+                const h = init && init.headers;
+                const has = h && (typeof h.get === 'function' ? h.get('Authorization') : (h.Authorization || h.authorization));
+                if (tok && !has && !(h && typeof h.get === 'function')) init = Object.assign({}, init, { headers: Object.assign({}, h || {}, { Authorization: 'Bearer ' + tok }) });
+            }
+        } catch (e) { /* без ключа запрос уйдёт как раньше */ }
+        return orig(input, init);
+    };
+})();
+// Гостю сервер присылает отметку «номер есть, но скрыт»: кнопка «Позвонить» остаётся и просит войти
+const PHONE_LOCKED_HREF = 'tel:';
 let socket = null;
 let currentRoom = null;
 // 2 — сервер умеет подтверждения (ack) и идентификаторы; 1 — старый сервер
@@ -940,16 +960,6 @@ function hashCode(str) {
         hash |= 0;
     }
     return hash;
-}
-
-// ---------- КОПИРОВАТЬ ССЫЛКУ ----------
-function copyInviteLink() {
-    const link = /^https?:$/.test(location.protocol) && location.hostname !== 'localhost' ? location.origin : 'https://yugiyugi.ru';
-    navigator.clipboard.writeText(link).then(() => {
-        showToast('Ссылка скопирована!');
-    }).catch(() => {
-        alert('Ссылка: ' + link);
-    });
 }
 
 // ---------- ТОСТ ----------

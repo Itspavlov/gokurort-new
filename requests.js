@@ -1,6 +1,6 @@
 // ============================================
 // REQUESTS.JS — «Ищут / Предлагают», запросы арендаторов и счётчик объявлений.
-// Все ограничения (раз в 60 секунд, 3 объявления в сутки) проверяет сервер;
+// Все ограничения (пауза между запросами, дневной лимит карточек) проверяет сервер;
 // здесь только показ таймера и счётчика.
 // ============================================
 let reqList = [];
@@ -183,7 +183,7 @@ function cardHTML(r) {
         : `<span class="sv-t-price ask"><small>${r.negotiable ? (work ? 'Оплата договорная' : 'Цена договорная') : ''}</small>${pay ? `<small>${e(pay)}</small>` : ''}</span>`;
     const delBtn = `<button type="button" class="sv-cta req-del-btn" data-act="delete"><i class="fas fa-trash"></i><span>Удалить</span></button>`;
     const hasPhone = work || (r.section === 'trips' && !seek);
-    const call = r.phone ? `<a class="sv-cta call" href="tel:${e(r.phone)}" aria-label="Позвонить"><i class="fas fa-phone"></i><span>Позвонить</span></a>`
+    const call = r.phone || r.phoneLocked ? `<a class="sv-cta call" href="${r.phone ? 'tel:' + e(r.phone) : PHONE_LOCKED_HREF}"${r.phone ? '' : ' data-locked="1"'} aria-label="Позвонить"><i class="fas fa-phone"></i><span>Позвонить</span></a>`
         : (hasPhone ? `<span class="sv-cta call off" role="button" aria-disabled="true" aria-label="Номер не указан"><i class="fas fa-phone-slash"></i><span>Номер не указан</span></span>` : '');
     const btns = !act ? (r.mine ? delBtn : '') : (r.mine
         ? `<button type="button" class="sv-cta" data-act="edit"><i class="fas fa-pen"></i><span>Изменить</span></button><button type="button" class="sv-cta" data-act="closed"><span>Закрыть</span></button>` + delBtn

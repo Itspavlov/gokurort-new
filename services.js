@@ -55,7 +55,7 @@ function serviceFeedHTML(s) {
     const btns = mine
         ? `<button type="button" class="sv-cta" data-sv="edit" data-id="${e(s.id)}" aria-label="Изменить"><i class="fas fa-pen"></i><span>Изменить</span></button>`
         : `<button type="button" class="main sv-cta" data-sv="write" data-id="${e(s.id)}" aria-label="Написать"><i class="far fa-comment-dots"></i><span>Написать</span></button>`
-          + (s.phone ? `<a class="sv-cta call" href="tel:${e(s.phone)}" data-sv="call" aria-label="Позвонить"><i class="fas fa-phone"></i><span>Позвонить</span></a>` : `<span class="sv-cta call off" role="button" aria-disabled="true" aria-label="Номер не указан"><i class="fas fa-phone-slash"></i><span>Номер не указан</span></span>`)
+          + (s.phone || s.phoneLocked ? `<a class="sv-cta call" href="${s.phone ? 'tel:' + e(s.phone) : PHONE_LOCKED_HREF}"${s.phone ? '' : ' data-locked="1"'} data-sv="call" aria-label="Позвонить"><i class="fas fa-phone"></i><span>Позвонить</span></a>` : `<span class="sv-cta call off" role="button" aria-disabled="true" aria-label="Номер не указан"><i class="fas fa-phone-slash"></i><span>Номер не указан</span></span>`)
           + (s.coords ? `<button type="button" class="sv-cta map" data-sv="map" data-id="${e(s.id)}" aria-label="Карта"><i class="fas fa-location-dot"></i><span>Карта</span></button>` : '');
     const fav = typeof favIds !== 'undefined' && favIds.has(s.id);
     const heart = mine ? '' : `<button type="button" class="card-fav sv-heart ${fav ? 'on' : ''}" data-sv="fav" data-fav="${e(s.id)}" data-id="${e(s.id)}" aria-pressed="${fav}" aria-label="В избранное"><i class="far fa-heart"></i><i class="fas fa-heart"></i></button>`;
@@ -183,7 +183,7 @@ function openServiceView(id) {
         const btns = mine
             ? `<button type="button" class="sv-cta" data-sv="edit" data-id="${e(s.id)}"><i class="fas fa-pen"></i><span>Изменить</span></button>`
             : `<button type="button" class="main sv-cta" data-sv="write" data-id="${e(s.id)}"><i class="far fa-comment-dots"></i><span>Написать</span></button>`
-              + (s.phone ? `<a class="sv-cta call" href="tel:${e(s.phone)}" data-sv="call" aria-label="Позвонить"><i class="fas fa-phone"></i><span>Позвонить</span></a>` : `<span class="sv-cta call off" role="button" aria-disabled="true" aria-label="Номер не указан"><i class="fas fa-phone-slash"></i><span>Номер не указан</span></span>`)
+              + (s.phone || s.phoneLocked ? `<a class="sv-cta call" href="${s.phone ? 'tel:' + e(s.phone) : PHONE_LOCKED_HREF}"${s.phone ? '' : ' data-locked="1"'} data-sv="call" aria-label="Позвонить"><i class="fas fa-phone"></i><span>Позвонить</span></a>` : `<span class="sv-cta call off" role="button" aria-disabled="true" aria-label="Номер не указан"><i class="fas fa-phone-slash"></i><span>Номер не указан</span></span>`)
               + (s.coords ? `<button type="button" class="sv-cta map" data-sv="map" data-id="${e(s.id)}" aria-label="Карта"><i class="fas fa-location-dot"></i><span>Карта</span></button>` : '');
         openSheet(e(SV_TAGS[s.tag] || 'Развлечение'), `
             <div class="sv-cell sv-vcard"><div class="sv-tile sv-g${(s.tag || 'other').length % 5}">

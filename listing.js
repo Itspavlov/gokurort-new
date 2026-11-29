@@ -238,8 +238,8 @@ function openListing(adId) {
         </section>` : '';
 
     const phoneDigits = (owner.phone || '').replace(/[^\d+]/g, '');
-    const callBtn = phoneDigits
-        ? `<a class="act-call" href="tel:${phoneDigits}"><i class="fas fa-phone"></i><span>Позвонить</span></a>`
+    const callBtn = phoneDigits || owner.phoneLocked
+        ? `<a class="act-call" href="${phoneDigits ? 'tel:' + phoneDigits : PHONE_LOCKED_HREF}"${phoneDigits ? '' : ' data-locked="1"'}><i class="fas fa-phone"></i><span>Позвонить</span></a>`
         : `<button class="act-call" onclick="showToast('Хозяин не указал телефон')"><i class="fas fa-phone"></i><span>Позвонить</span></button>`;
 
     let screen = document.getElementById('listing-screen');

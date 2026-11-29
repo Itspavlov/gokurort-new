@@ -350,7 +350,7 @@ function unitOpen(i, photoIdx) {
             </div>
         </div>
         ${mine ? '' : `<div class="listing-actions">
-            ${phone ? `<a class="act-call" href="tel:${e(phone)}"><i class="fas fa-phone"></i><span>Позвонить</span></a>` : `<button type="button" class="act-call" id="unitNoPhone"><i class="fas fa-phone"></i><span>Позвонить</span></button>`}
+            ${phone || (ad.owner && ad.owner.phoneLocked) ? `<a class="act-call" href="${phone ? 'tel:' + e(phone) : PHONE_LOCKED_HREF}"${phone ? '' : ' data-locked="1"'}><i class="fas fa-phone"></i><span>Позвонить</span></a>` : `<button type="button" class="act-call" id="unitNoPhone"><i class="fas fa-phone"></i><span>Позвонить</span></button>`}
             <button type="button" class="act-write" id="unitWrite"><i class="fas fa-comment-dots"></i><span id="unitWriteText">Написать</span></button>
         </div>`}`;
     screen.style.display = 'flex';
@@ -490,8 +490,29 @@ document.addEventListener('click', (ev) => {
     if (!a) return;
     let acc = true;
     try { acc = typeof getAccount === 'function' ? !!getAccount() : true; } catch (_) {}
-    if (acc) return;
+    if (acc) {
+        // кнопка нарисована ещё до входа, номера в ней нет: подтягиваем его и просим нажать ещё раз
+        if (a.dataset.locked) { ev.preventDefault(); ev.stopPropagation(); if (typeof showToast === 'function') showToast('Загружаю номер. Нажмите «Позвонить» ещё раз'); phonesAfterLogin(); }
+        return;
+    }
     ev.preventDefault(); ev.stopPropagation();
     if (typeof showToast === 'function') showToast('Войдите, чтобы позвонить');
-    if (typeof openAuthSheet === 'function') openAuthSheet(() => { if (typeof showToast === 'function') showToast('Вы вошли — нажмите «Позвонить»'); }, 'login');
+    if (typeof openAuthSheet === 'function') openAuthSheet(() => {
+        if (typeof showToast === 'function') showToast('Вы вошли — нажмите «Позвонить»');
+        phonesAfterLogin();
+    }, 'login');
 }, true);
+// Гостю сервер номера не отдаёт. После входа перечитываем то, что сейчас открыто, чтобы в кнопках появились номера.
+function phonesAfterLogin() {
+    try { if (typeof closeSheet === 'function') closeSheet(); } catch (e) {}
+    const scr = document.getElementById('listing-screen');
+    const openAd = typeof listingAd !== 'undefined' && listingAd && scr && scr.style.display !== 'none' ? listingAd.id : null;
+    try {
+        if (typeof fetchRemoteAds === 'function') {
+            const p = fetchRemoteAds();
+            if (openAd && typeof fetchFullAd === 'function') Promise.resolve(p).catch(() => {}).then(() => fetchFullAd(openAd, (ok) => { if (ok && typeof openListing === 'function') openListing(openAd); }));
+        }
+    } catch (e) {}
+    try { if (document.getElementById('dvSvcGrid') && typeof dvLoadSvc === 'function') dvLoadSvc(); } catch (e) {}
+    try { if (typeof currentRoom === 'string' && currentRoom && typeof loadRequests === 'function') loadRequests(() => { if (typeof paintRequests === 'function') { const m = document.getElementById('chatMessages'); if (m) m._rqSig = ''; paintRequests(); } }); } catch (e) {}
+}
