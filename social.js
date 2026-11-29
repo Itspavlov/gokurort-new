@@ -1516,7 +1516,12 @@ async function shrinkDataURL(src, maxSide, quality) {
     return c.toDataURL('image/jpeg', quality);
 }
 
+// Фото объявлений лежат на сервере файлами, в карточке хранится ссылка вида /api/photo/p_….jpg.
+// Такой снимок уже загружен: при правке его не нужно сжимать и отправлять заново.
+const isPhotoRef = (s) => typeof s === 'string' && /^\/api\/photo\/p_[0-9a-f]{32}\.(jpg|png|webp|gif)$/.test(s);
+
 async function fitPhoto(src, maxBytes) {
+    if (isPhotoRef(src)) return src;
     if (typeof src !== 'string' || !src.startsWith('data:image/')) return null;
     for (const [side, q] of [[1000, 0.72], [900, 0.65], [800, 0.58], [700, 0.5], [600, 0.45]]) {
         const out = await shrinkDataURL(src, side, q);
@@ -1536,7 +1541,12 @@ async function publishAd(ad, remoteId, done) {
                 if (fit) photos.push(fit);
             }
             if ((ad.photos || []).length && !photos.length) { showToast('Не удалось подготовить фото'); done(false); return; }
-            const thumb = photos[0] ? await fitThumb(photos[0]) : '';
+            // обложка делается из первого фото; если оно уже на сервере и обложку пересобрать не вышло, остаётся прежняя
+            let thumb = '';
+            if (photos[0]) {
+                try { thumb = await fitThumb(photos[0]); } catch (e) { thumb = ''; }
+                if (!thumb && isPhotoRef(photos[0])) { const was = remoteId && remoteAds.find(a => a.id === remoteId); thumb = isPhotoRef(ad.thumb) ? ad.thumb : (was && isPhotoRef(was.thumb) ? was.thumb : ''); }
+            }
             const prof = getProfile();
             let avatar = prof.avatar || '';
             if (avatar.startsWith('avatars/')) avatar = await avatarToDataURL(avatar);

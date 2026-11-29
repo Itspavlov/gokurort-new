@@ -399,7 +399,7 @@ async function svGuessPhoto(dataUrl) {
 function openServiceEditor(edit, after) {
     loginRequired(async () => {
         if (edit && edit.id && (edit.photoCount || edit.hasMapPhoto) && !edit.photos) {      // из списка пришло без фото — берём полную
-            const { d } = await svApi('/api/services/' + encodeURIComponent(edit.id)).catch(() => ({}));
+            const { d } = await svApi('/api/services/' + encodeURIComponent(edit.id), { headers: svAuth() }).catch(() => ({}));      // со входом: снятую с ленты карточку отдают только автору
             if (!d || !d.ok) { showToast('Не удалось загрузить карточку'); return; }
             edit = d.service;
         }
@@ -531,10 +531,12 @@ function openServiceEditor(edit, after) {
                 }
                 previewOk = false;
                 err.textContent = ''; btn.disabled = true; const btnLbl = btn.innerHTML; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Сохраняю…'; const unlock = () => { btn.disabled = false; btn.innerHTML = btnLbl; };
-                let thumb = '';
-                try { if (photos[0]) thumb = await svThumb(photos[0]); } catch (_) {}
-                let thumbW = '';
-                try { if (photos[0]) thumbW = await svThumbW(photos[0]); } catch (_) {}
+                // первое фото не менялось — обложки остаются прежние (они уже на сервере), заново их не собираем и не грузим
+                const sameFirst = edit && Array.isArray(s.photos) && !!photos[0] && s.photos[0] === photos[0];
+                let thumb = sameFirst && s.thumb ? s.thumb : '';
+                try { if (!thumb && photos[0]) thumb = await svThumb(photos[0]); } catch (_) {}
+                let thumbW = sameFirst && s.thumbW ? s.thumbW : '';
+                try { if (!thumbW && photos[0]) thumbW = await svThumbW(photos[0]); } catch (_) {}
                 const body = { id: s.id, thumbW, phone: v('#svPhone'), hidePhone: el.querySelector('#svHidePhone').checked, title: v('#svTitle'), tag, price: v('#svPrice'), unit: el.querySelector('#svUnit').value, city: v('#svCity'), place: v('#svPlace'), coords: picker.get() || null, mapPhoto: picker.get() ? mapPhoto : '', text: fullText, photos, thumb };
                 try {
                     const { status, d } = await svApi('/api/services', { method: 'POST', headers: svAuth(), body: JSON.stringify(body) });
