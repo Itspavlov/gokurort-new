@@ -33,7 +33,7 @@ const SEEK_LABELS = {
     housing:  { tabs: ['Запросы', 'Готовые предложения'], subs: ['сейчас ищут', 'сейчас предлагают'], btns: ['Хочу снять', 'Сдать жильё'] },
     work:     { tabs: ['Соискатели', 'Вакансии'], subs: ['сейчас ищут', 'готовые предложения'], btns: ['Ищу работу', 'Найти сотрудника'] },
     trips:    { tabs: ['Пассажиры', 'Водители'], subs: ['сейчас ищут', 'готовые предложения'], btns: ['Найти транспорт', 'Найти пассажиров'] },
-    services: { tabs: ['Ищут развлечения', 'Предлагают развлечения'], subs: ['сейчас ищут', 'сейчас предлагают'], btns: ['Ищу развлечение', 'Разместить услугу'] }
+    services: { tabs: ['Ищут развлечения', 'Предлагают развлечения'], subs: ['сейчас ищут', 'сейчас предлагают'], btns: ['Ищу развлечение', 'Добавить развлечение'] }
 };
 const SEEK_TIP = 'Ваша карточка появится в ленте, и хозяева увидят её и смогут предложить жильё. Мы подберём варианты под ваш запрос и пришлём уведомление, как только найдётся что-то подходящее.';
 let seekTipTimer = null;
@@ -198,7 +198,7 @@ function cardHTML(r) {
     const isTrips = r.section === 'trips';
     // у поездок вместо «Предлагает / Ищет» — «Проверенный / Не проверенный» и сердце избранного
     const kindPill = `<span class="rq-kind${kindCls}">${e(kind)}</span>`;
-    const verPill = isTrips ? `<span class="rq-kind rq-ver ${r.ownerVerified ? 'ok' : 'no'}"><i class="fas ${r.ownerVerified ? 'fa-circle-check' : 'fa-circle-question'}"></i>${r.ownerVerified ? 'Проверенный' : 'Не проверенный'}</span>` : '';
+    const verPill = isTrips ? `<span class="rq-kind rq-ver ${r.ownerVerified ? 'ok' : 'no'}"><i class="fas ${r.ownerVerified ? 'fa-circle-check' : 'fa-circle-question'}"></i>${r.ownerVerified ? 'Проверен' : 'Не проверен'}</span>` : '';
     const isFav = typeof favIds !== 'undefined' && favIds.has(r.id);
     const favBtn = isTrips && !r.mine ? `<button type="button" class="card-fav rq-fav${isFav ? ' on' : ''}" data-fav="${e(r.id)}" aria-pressed="${isFav}" aria-label="${isFav ? 'Убрать из избранного' : 'В избранное'}" onclick="event.stopPropagation();toggleCardFav('${e(r.id)}',this)"><i class="far fa-heart"></i><i class="fas fa-heart"></i></button>` : '';
     const who = `<span class="sv-t-who"><span class="chat-avatar" data-avn="${avEsc(r.ownerName)}" style="background:${dmColor(r.ownerName)}">${avInner(r.ownerName)}</span>
@@ -313,7 +313,8 @@ function paintRequests() {
         updateDockState();
         return;
     }
-    const shown = (loaded ? reqList : []).filter(r => !trips || ((!rqVeh || r.vehicle === rqVeh)
+    const searchable = trips || reqSection() === 'work';      // у поездок и работы есть поиск по словам
+    const shown = (loaded ? reqList : []).filter(r => !searchable || ((!trips || !rqVeh || r.vehicle === rqVeh)
         && (!qq || [r.title, r.city, r.text, RQ_VEH[r.vehicle] ? RQ_VEH[r.vehicle][0] : ''].join(' ').toLowerCase().includes(qq))));
     paintVehMenu();
     // ничего не изменилось с прошлой отрисовки — ленту не трогаем, иначе карточки мигают и прокрутка прыгает
@@ -354,10 +355,12 @@ function bindTripsFilter() {
     const bar = document.getElementById('rqFBar'); if (!bar || bar.dataset.on) return;
     bar.dataset.on = '1';
     const menu = document.getElementById('rqVehMenu'), btn = document.getElementById('rqVehBtn'), sq = document.getElementById('rqSQ'), sb = document.getElementById('rqSBtn'), q = document.getElementById('rqQ');
-    const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-    btn.addEventListener('click', (ev) => { ev.stopPropagation(); const open = menu.hidden; menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
-    menu.addEventListener('click', (ev) => { const it = ev.target.closest('[data-veh]'); if (!it) return; rqVeh = it.dataset.veh; close(); paintRequests(); });
-    bar.addEventListener('click', (ev) => { if (!ev.target.closest('.dv-cat')) close(); });
+    if (menu && btn) {          // меню «тип авто» есть только у поездок
+        const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+        btn.addEventListener('click', (ev) => { ev.stopPropagation(); const open = menu.hidden; menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
+        menu.addEventListener('click', (ev) => { const it = ev.target.closest('[data-veh]'); if (!it) return; rqVeh = it.dataset.veh; close(); paintRequests(); });
+        bar.addEventListener('click', (ev) => { if (!ev.target.closest('.dv-cat')) close(); });
+    }
     sb.addEventListener('click', () => {
         const open = sq.hidden; sq.hidden = !open; sb.setAttribute('aria-expanded', String(open));
         if (open) q.focus(); else { q.value = ''; rqQ = ''; sb.classList.remove('on'); paintRequests(); }
@@ -380,7 +383,9 @@ function updateDockState() {
     if (msgs.querySelector('.ad-skel, .req-skel')) { empty.hidden = true; return; }   // идёт загрузка жилья: сообщение «пока пусто» не нужно
     const shown = reqView === 'seek' ? seeks : reqView === 'offer' ? offers : seeks + offers;
     empty.hidden = shown > 0;
-    if (!shown) {
+    if (!shown && rqQ.trim() && reqSection() !== 'housing') {
+        empty.innerHTML = `<i class="fas fa-magnifying-glass"></i><b>Ничего не нашлось</b><span>Попробуйте другое слово или закройте поиск, чтобы увидеть все карточки.</span>`;
+    } else if (!shown) {
         const housing = reqSection() === 'housing', L = secLabels();
         empty.innerHTML = reqView === 'offer'
             ? `<i class="fas fa-circle-plus"></i><b>Пока нет предложений</b><span>${housing ? 'Сдаёте жильё? Нажмите «' + L.btns[1] + '» внизу.' : 'Нажмите «' + L.btns[1] + '» внизу и добавьте карточку.'}</span>`
@@ -401,9 +406,10 @@ function seekBarHTML(room) {
     const t = (v, l) => `<button type="button" role="tab" class="seek-tab${l.length > 18 ? ' sm' : ''} ${reqView === v ? 'on' : ''}" data-v="${v}" aria-selected="${reqView === v}"><span>${l}</span><b>${L.subs[v === 'seek' ? 0 : 1]} 0</b></button>`;
     // кнопка «Фильтры» (только жильё) стоит справа от вкладок
     const filt = (typeof isHousingRoom === 'function' && isHousingRoom(room)) ? '<button type="button" class="seek-filter" id="filtBtn" aria-label="Фильтры"><i class="fas fa-sliders"></i><span class="fbadge" hidden>0</span></button>' : '';
-    const fbar = room === 'trips' ? `<div class="dv-svc-bar rq-fbar" id="rqFBar"><button type="button" class="dv-sbtn${rqQ ? ' on' : ''}" id="rqSBtn" aria-label="Поиск" aria-expanded="${rqQ ? 'true' : 'false'}"><i class="fas fa-magnifying-glass"></i></button>
-        <div class="dv-cat"><button type="button" class="dv-cat-btn" id="rqVehBtn" aria-haspopup="listbox" aria-expanded="false"><span id="rqVehLbl">Любой транспорт</span><i class="fas fa-chevron-down"></i></button><div class="dv-cat-menu" id="rqVehMenu" role="listbox" hidden></div></div></div>
-        <label class="dv-sq rq-sq" id="rqSQ"${rqQ ? '' : ' hidden'}><i class="fas fa-magnifying-glass"></i><input id="rqQ" type="search" enterkeyhint="search" autocomplete="off" maxlength="40" placeholder="Куда, откуда, легковая…" value="${escapeHtml(rqQ)}"></label>` : '';
+    const veh = room === 'trips' ? '<div class="dv-cat"><button type="button" class="dv-cat-btn" id="rqVehBtn" aria-haspopup="listbox" aria-expanded="false"><span id="rqVehLbl">Любой транспорт</span><i class="fas fa-chevron-down"></i></button><div class="dv-cat-menu" id="rqVehMenu" role="listbox" hidden></div></div>' : '';
+    const fbar = room === 'trips' || room === 'work' ? `<div class="dv-svc-bar rq-fbar" id="rqFBar"><button type="button" class="dv-sbtn${rqQ ? ' on' : ''}" id="rqSBtn" aria-label="Поиск" aria-expanded="${rqQ ? 'true' : 'false'}"><i class="fas fa-magnifying-glass"></i></button>
+        ${veh}</div>
+        <label class="dv-sq rq-sq" id="rqSQ"${rqQ ? '' : ' hidden'}><i class="fas fa-magnifying-glass"></i><input id="rqQ" type="search" enterkeyhint="search" autocomplete="off" maxlength="40" placeholder="${room === 'trips' ? 'Куда, откуда, легковая…' : 'Должность или место'}" value="${escapeHtml(rqQ)}"></label>` : '';
     return `<div class="seek-bar" id="seekBar"><div class="seek-tabs" role="tablist">${t('offer', L.tabs[1])}${t('seek', L.tabs[0])}</div>${filt}</div>${fbar}`;
 }
 const dockBtnHTML = (icon, label) => `<i class="fas ${icon}"></i> ${label}`;
@@ -411,7 +417,7 @@ function cardsDockHTML(room) {
     const L = secLabels(SEC[room] ? room : 'housing');
     if (room === 'services') {
         return `<div class="cards-dock" id="cardsDock"><p class="dv-dock-hint">Морские прогулки, джипинг, экскурсии и другое</p>
-            <div class="dock-actions"><button type="button" class="dock-btn main" id="dockOffer" aria-label="Разместить услугу">${dockBtnHTML('fa-plus', L.btns[1])}</button></div></div>`;
+            <div class="dock-actions"><button type="button" class="dock-btn main" id="dockOffer" aria-label="Добавить развлечение">${dockBtnHTML('fa-plus', L.btns[1])}</button></div></div>`;
     }
     const long = (s) => s.length > 17 ? ' nogly' : '';
     return `<div class="cards-dock" id="cardsDock">

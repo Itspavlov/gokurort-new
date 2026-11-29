@@ -137,7 +137,7 @@ function closeSheet() {
 const VERIF_KINDS = [
     ['housing', 'fa-house', 'Жильё', 'Арендодатели', 'Листок на фоне комнаты, которую сдаёте'],
     ['trips', 'fa-car-side', 'Поездки', 'Водители', 'Листок на фоне вашего автомобиля'],
-    ['services', 'fa-sailboat', 'Развлечения', 'Готовые услуги', 'Листок на фоне катера, джипа или места, где принимаете гостей']
+    ['services', 'fa-sailboat', 'Развлечения', 'Организаторы', 'Листок на фоне катера, джипа или места, где принимаете гостей']
 ];
 function verifyState(acc) {
     return (acc && acc.verifs) || { housing: !!(acc && acc.verified), trips: false, services: false };
@@ -317,7 +317,7 @@ function openProfileEditor() {
             <input type="file" id="pfFile" accept="image/*" hidden>
         </div>
         <div class="av-pick"><div class="av-pick-h">Выберите аватарку</div><div class="av-groups" id="pfAvGrid">${avGrid}</div></div>
-        <label class="field"><span>Имя</span><input id="pfName" maxlength="${accNow ? 24 : 30}" value="${e(p.name || '')}" placeholder="Как к вам обращаться">${accNow ? '<small class="field-hint">Имя видят все: в чатах, отзывах и объявлениях. Менять можно раз в сутки.</small>' : ''}</label>
+        <label class="field"><span>Имя</span><input id="pfName" maxlength="${accNow ? 24 : 30}" value="${e(p.name || '')}" placeholder="Как к вам обращаться">${accNow ? '<small class="field-hint">Имя видят все: в сообщениях, отзывах и объявлениях. Менять можно раз в сутки.</small>' : ''}</label>
         <label class="field"><span>Телефон</span><input id="pfPhone" type="tel" maxlength="20" value="${e(p.phone || '')}" placeholder="+7 900 000-00-00"></label>
         <label class="field"><span>Город</span><input id="pfCity" maxlength="40" value="${e(p.city || '')}" placeholder="Где живёте"></label>
         <label class="field"><span>О себе</span><textarea id="pfAbout" rows="3" maxlength="300" placeholder="Пара слов для гостей и хозяев">${e(p.about || '')}</textarea></label>
@@ -535,7 +535,7 @@ function applyFormType(screen) {
 
 function catHint() {
     const c = AD_CATS.find(x => x.id === formState.category) || AD_CATS[0];
-    return 'Объявление появится в чатах «Жильё · ' + c.label + '» и «Жильё» (все).';
+    return 'Объявление появится в лентах «Жильё · ' + c.label + '» и «Жильё» (все).';
 }
 
 function wireAdForm(screen) {
@@ -734,7 +734,7 @@ function saveAdForm() {
             // новое объявление: сразу в ленту нужного типа жилья, вкладка «Готовые предложения»
             showToast('Объявление опубликовано в «Жильё · ' + adCat.label + '»');
             pubShowInFeed({ section: 'housing', kind: 'offer', room: adCat.room, adId: saved ? saved.id : ad.id });
-        } else showToast('Готово: объявление видно в чате «Жильё · ' + adCat.label + '»');
+        } else showToast('Готово: объявление видно в ленте «Жильё · ' + adCat.label + '»');
     });
 }
 

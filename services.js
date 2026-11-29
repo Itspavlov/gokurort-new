@@ -59,7 +59,7 @@ function serviceFeedHTML(s) {
     return `<div class="sv-cell"><div class="sv-tile sv-g${(s.tag || 'other').length % 5}" data-sv="view" data-id="${e(s.id)}">
         <div class="sv-t-bg">${svSlidesHTML(s)}</div>
         <div class="sv-t-top${mine ? '' : ' has-fav'}"><span class="sv-t-who"${mine ? '' : ` data-sv="who" data-id="${e(s.id)}" data-owner="${e(s.ownerId || '')}" data-name="${e(s.ownerName || '')}"`}><span class="chat-avatar" data-avn="${avEsc(s.ownerName)}" style="background:${dmColor(s.ownerName)}">${avInner(s.ownerName)}</span>
-            <span class="sv-t-by"><b>${e(mine ? 'Вы' : s.ownerName)}${s.verified ? ' <i class="fas fa-circle-check pf-check"></i>' : ''}</b></span></span>
+            <span class="sv-t-by"><b>${e(mine ? 'Вы' : s.ownerName)}${s.verified ? ' <i class="fas fa-circle-check pf-check"></i>' : ''}</b>${mine ? '' : `<small class="sv-ver ${s.verified ? 'ok' : 'no'}">${s.verified ? 'Проверен' : 'Не проверен'}</small>`}</span></span>
             ${s.photoCount > 1 ? `<em><i class="fas fa-images"></i><span><span class="cur">1</span>/${s.photoCount}</span></em>` : ''}</div>
         ${heart}
         </div>
@@ -178,11 +178,11 @@ function openServiceView(id) {
             : `<button type="button" class="main sv-cta" data-sv="write" data-id="${e(s.id)}"><i class="far fa-comment-dots"></i><span>Написать</span></button>`
               + (s.phone ? `<a class="sv-cta call" href="tel:${e(s.phone)}" data-sv="call" aria-label="Позвонить"><i class="fas fa-phone"></i><span>Позвонить</span></a>` : `<span class="sv-cta call off" role="button" aria-disabled="true" aria-label="Номер не указан"><i class="fas fa-phone-slash"></i><span>Номер не указан</span></span>`)
               + (s.coords ? `<button type="button" class="sv-cta map" data-sv="map" data-id="${e(s.id)}" aria-label="Карта"><i class="fas fa-location-dot"></i><span>Карта</span></button>` : '');
-        openSheet(e(SV_TAGS[s.tag] || 'Услуга'), `
+        openSheet(e(SV_TAGS[s.tag] || 'Развлечение'), `
             <div class="sv-cell sv-vcard"><div class="sv-tile sv-g${(s.tag || 'other').length % 5}">
                 <div class="sv-t-bg">${bg}</div>
                 <div class="sv-t-top"><span class="sv-t-who"><span class="chat-avatar" data-avn="${avEsc(s.ownerName)}" style="background:${dmColor(s.ownerName)}">${avInner(s.ownerName)}</span>
-                    <span class="sv-t-by"><b>${e(mine ? 'Вы' : s.ownerName)}${s.verified ? ' <i class="fas fa-circle-check pf-check"></i>' : ''}</b></span></span>
+                    <span class="sv-t-by"><b>${e(mine ? 'Вы' : s.ownerName)}${s.verified ? ' <i class="fas fa-circle-check pf-check"></i>' : ''}</b>${mine ? '' : `<small class="sv-ver ${s.verified ? 'ok' : 'no'}">${s.verified ? 'Проверен' : 'Не проверен'}</small>`}</span></span>
                     ${photos.length > 1 ? `<em><i class="fas fa-images"></i><span><span class="cur">1</span>/${photos.length}</span></em>` : ''}</div>
                 </div>
                 <div class="sv-panel">
@@ -195,7 +195,7 @@ function openServiceView(id) {
                     <span class="sv-t-btns">${btns}</span>
                 </div></div>
             <button type="button" class="sv-owner" data-sv-owner><span class="chat-avatar" data-avn="${avEsc(s.ownerName)}" style="background:${dmColor(s.ownerName)}">${avInner(s.ownerName)}</span>
-                <span><b>${e(mine ? 'Вы' : s.ownerName)}</b><small>Открыть профиль и другие услуги</small></span><i class="fas fa-chevron-right"></i></button>
+                <span><b>${e(mine ? 'Вы' : s.ownerName)}</b><small>Открыть профиль и другие развлечения</small></span><i class="fas fa-chevron-right"></i></button>
             ${!mine && typeof sfReportBtn === 'function' ? `<div class="sf-row">${sfReportBtn({ kind: 'service', id: s.id, ownerId: s.ownerId, ownerName: s.ownerName, title: s.title })}</div>` : ''}`, (el) => {
             el.querySelector('[data-sv-owner]').addEventListener('click', () => { closeSheet(); if (typeof openUserProfile === 'function') openUserProfile({ id: s.ownerId, name: s.ownerName }); });
             el._sv = s;

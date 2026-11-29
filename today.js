@@ -16,7 +16,7 @@ const TF_KIND = {
 // пока ничего не загрузилось (или лента пуста) — идеи-подсказки, они ведут в нужные разделы
 const TF_IDEAS_ALL = [
     { t: 'Встреча на пляже', s: 'Найди компанию', i: 'fa-user-group', go: "openDvizScreen('dviz')", g: 2, sc: 'sun' },
-    { t: 'Прогулка на катере', s: 'Готовые услуги', i: 'fa-ship', go: "openDvizScreen('svc')", g: 3, sc: 'waves' },
+    { t: 'Прогулка на катере', s: 'Развлечения', i: 'fa-ship', go: "openDvizScreen('svc')", g: 3, sc: 'waves' },
     { t: 'Джипы в горы', s: 'К водопадам', i: 'fa-truck-monster', go: "openDvizScreen('svc')", g: 1, sc: 'mount' },
     { t: 'Закат у моря', s: 'Позови друзей', i: 'fa-sun', go: "openDvizScreen('dviz')", g: 0, sc: 'sun' }
 ];
@@ -40,7 +40,7 @@ function tfItems() {
         c1: e.when ? dvWhen(e.when) : '', c2: e.place || '', img: e.thumbW || e.thumb || '', wide: !!e.thumbW, g: (n + 1) % 4, scene: 'sun' }));
     const sv = (tfSvc.length ? tfSvc : (typeof serviceFeed !== 'undefined' ? serviceFeed : [])).slice(0, 6);
     sv.forEach((s, n) => out.push({ key: 's' + s.id, kind: 'svc', id: s.id, ts: s.updated || s.created || 0, title: s.title,
-        tag: (typeof SV_TAGS !== 'undefined' && SV_TAGS[s.tag]) || 'Услуга', icon: (typeof SV_ICONS !== 'undefined' && SV_ICONS[s.tag]) || 'fa-star',
+        tag: (typeof SV_TAGS !== 'undefined' && SV_TAGS[s.tag]) || 'Развлечение', icon: (typeof SV_ICONS !== 'undefined' && SV_ICONS[s.tag]) || 'fa-star',
         c1: svPrice(s) || '', c2: s.city || '', img: s.thumbW || s.thumb || '', wide: !!s.thumbW, g: (n + 3) % 4, scene: TF_SCENE_SV[s.tag] || 'waves' }));
     // закреплённое сверху, дальше свежее; чтобы лента не превратилась в один вид, чередуем виды
     const pinned = out.filter(x => x.pinned).sort((a, b) => b.ts - a.ts);

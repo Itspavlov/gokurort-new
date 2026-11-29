@@ -560,8 +560,8 @@ function openGroup(groupId, opts) {
         const all = cat.id === 'all';
         openChatRoom(groupId, all ? 'Жильё' : 'Жильё · ' + cat.label, 'fas ' + (all ? 'fa-home' : cat.icon), adsForRoom(groupId)(local), Object.assign({
             noAttach: true, chips: true, cards: true,
-            welcomeTitle: all ? 'Чат жилья' : 'Чат жилья · ' + cat.label,
-            welcomeText: 'Публикуйте объявления чаще, чтобы всегда быть на виду. ' + (all ? 'Здесь все типы жилья, нужный тип выберите сверху. ' : 'Здесь только жильё этого типа. ') + 'Переписки в разделе нет: нажмите «Хочу снять», если ищете, или «Сдать жильё», чтобы разместить своё. Договариваться можно в личных сообщениях.'
+            welcomeTitle: all ? 'Жильё' : 'Жильё · ' + cat.label,
+            welcomeText: (all ? 'Здесь все типы жилья, нужный тип выберите сверху. ' : 'Здесь только жильё этого типа. ') + 'Нажмите «Хочу снять», если ищете, или «Сдать жильё», чтобы разместить своё. Объявление можно поднимать наверх раз в сутки. Договариваться можно в личных сообщениях.'
         }, opts || {}));
         return;
     }
@@ -578,12 +578,12 @@ function openGroup(groupId, opts) {
 
     openChatRoom(groupId, room.name, room.icon, room.ads, Object.assign({
         noAttach: !!room.noAttach, hint: !!room.hint, cards: groupId !== 'dating' && groupId !== 'online',
-        welcomeTitle: groupId === 'online' ? 'Чат онлайн' : ({ work: 'Чат работы', trips: 'Чат поездок', services: 'Чат развлечений' })[groupId],
+        welcomeTitle: groupId === 'online' ? 'Чат онлайн' : ({ work: 'Работа', trips: 'Поездки', services: 'Развлечения' })[groupId],
         welcomeText: groupId === 'online'
             ? 'Общий чат всех курортов: телепортируйтесь к людям из других мест и общайтесь со всеми. Не публикуйте телефон и адрес, а о подозрительных людях сообщайте через жалобу.'
             : groupId === 'dating'
             ? 'Раздел для тех, кому 18+. Здесь можно знакомиться и общаться. Не публикуйте телефон и адрес, а о подозрительных людях сообщайте через жалобу на сообщение.'
-            : 'Публикуйте объявления чаще, чтобы всегда быть на виду. Переписки в разделе нет: нажмите кнопку «Ищу» или «Предлагаю» внизу и добавьте карточку. Договариваться можно в личных сообщениях.'
+            : 'Нажмите кнопку внизу и добавьте карточку: она появится в ленте раздела. Договариваться можно в личных сообщениях.'
     }, opts || {}));
 }
 
@@ -997,26 +997,60 @@ function renderFeatured() {
 }
 
 // ---------- ПОИСК ----------
+// Поиск с главной.
+//  • слово-название раздела («работа», «такси», «квартира») просто открывает раздел;
+//  • конкретное слово («повар», «катер», «аэропорт») открывает раздел и сразу ищет по карточкам;
+//  • если по слову непонятно, где искать, спрашиваем раздел: молча открывать «Жильё» нельзя.
+const SEARCH_SECTIONS = [
+    { id: 'work', open: ['работ', 'ваканс', 'резюме', 'подработ'],
+      find: ['официант', 'повар', 'бармен', 'горничн', 'уборщ', 'продав', 'администратор', 'кассир', 'курьер', 'грузчик', 'посудомо', 'няня', 'охранник'] },
+    { id: 'trips', open: ['поезд', 'попутч', 'трансфер', 'такси', 'довез', 'подвез'],
+      find: ['аэропорт', 'вокзал', 'краснодар', 'геленджик', 'сочи', 'анап', 'новоросс', 'туапсе', 'джубг', 'адлер', 'минивен', 'автобус'] },
+    { id: 'services', open: ['развлеч', 'катат', 'покат', 'знаком', 'общени', 'компани', 'погуля', 'гуля'],
+      find: ['экскурс', 'прогулк', 'яхт', 'катер', 'джип', 'дайвинг', 'аквапарк', 'дельфин', 'рыбалк', 'шоу', 'квадр', 'лошад', 'парашют', 'водопад', 'дольмен'] }
+];
+const SEARCH_HOUSING_CATS = [['guest', ['гостев', 'хостел']], ['hotel', ['отел', 'гостиниц']], ['room', ['комнат']], ['house', ['дом', 'коттедж', 'вилл', 'дач']], ['apartment', ['квартир', 'студи', 'апарт']]];
+const SEARCH_HOUSING_WORDS = ['жиль', 'снять', 'сниму', 'аренд', 'сдам', 'сдаю', 'посуточн'];
+
+// Открыть раздел и, если есть слово, сразу искать по нему в этом разделе (поля поиска у разделов свои)
+let searchHousingWord = '';
+function searchOpen(section, q) {
+    const word = String(q || '').trim().toLowerCase();
+    try {
+        if (section === 'services') { dvSvcQ = word; }
+        else if (section === 'work' || section === 'trips') { reqLastSec = section; reqView = 'offer'; rqVeh = ''; rqQ = word; }
+        else if (word) { adFilter = { ...adFilter, q: word }; searchHousingWord = word; }
+        else if (searchHousingWord && adFilter.q === searchHousingWord) { adFilter = { ...adFilter, q: '' }; searchHousingWord = ''; }   // слово от прошлого поиска не должно остаться в фильтрах
+    } catch (e) { /* раздел откроется без поиска */ }
+    openGroup(section);
+}
+
+// Непонятное слово: спрашиваем, где искать
+function searchAsk(q) {
+    const rows = [['housing', 'Жильё', 'fa-home'], ['services', 'Развлечения', 'fa-ship'], ['work', 'Работа', 'fa-briefcase'], ['trips', 'Поездки', 'fa-car']]
+        .map(([id, name, ic]) => `<button type="button" class="sr-btn" data-sr="${id}"><i class="fas ${ic}"></i><span>${name}</span><i class="fas fa-chevron-right sr-go"></i></button>`).join('');
+    openSheet('Где искать?', `<p class="auth-note sr-note">Ищем «<b data-ugc>${escapeHtml(q)}</b>». Выберите раздел:</p><div class="sr-list">${rows}</div>`, (el) => {
+        el.querySelectorAll('[data-sr]').forEach(b => b.addEventListener('click', () => { closeSheet(); searchOpen(b.dataset.sr, q); }));
+    });
+}
+
 function runSearch() {
     const input = document.getElementById('searchInput');
     if (!input) return;
-    const q = input.value.trim().toLowerCase();
+    const raw = input.value.trim(), q = raw.toLowerCase();
     if (!q) { showToast('Введите, что ищете'); return; }
-
-    // «дом», «отель» и т. п. ведут сразу в нужный чат жилья
-    const cats = [['guest', ['гостев', 'хостел']], ['hotel', ['отел', 'гостиниц']], ['room', ['комнат']], ['house', ['дом', 'коттедж', 'вилл', 'дач']], ['apartment', ['квартир', 'студи', 'апарт']]];
-    const cat = cats.find(c => c[1].some(w => q.includes(w)));
-    const map = [
-        { room: 'work',   words: ['работ', 'ваканс', 'резюме', 'подработ', 'официант', 'повар'] },
-        { room: 'trips',  words: ['поезд', 'попутч', 'трансфер', 'такси', 'довез', 'аэропорт'] },
-        { room: 'services', words: ['развлеч', 'катат', 'покат', 'экскурс', 'прогулк', 'яхт', 'катер', 'джип', 'дайвинг', 'аквапарк', 'дельфин', 'рыбалк', 'шоу', 'квадр'] },
-        { room: 'dating', words: ['знаком', 'общени', 'компани', 'погуля', 'гуля'] }
-    ];
-    const hit = map.find(m => m.words.some(w => q.includes(w)));
-
     input.value = '';
     input.blur();
-    openGroup(hit ? hit.room : (cat ? 'housing-' + cat[0] : 'housing'));
+
+    const has = (words) => words.some(w => q.includes(w));
+    const found = SEARCH_SECTIONS.find(sec => has(sec.find));
+    if (found) { searchOpen(found.id, raw); return; }                    // «катер» — ищем по карточкам раздела
+    const named = SEARCH_SECTIONS.find(sec => has(sec.open));
+    if (named) { searchOpen(named.id, ''); return; }                     // «работа» — просто раздел
+    const cat = SEARCH_HOUSING_CATS.find(c => has(c[1]));
+    if (cat) { searchOpen('housing-' + cat[0], ''); return; }            // «квартира» — нужный тип жилья
+    if (has(SEARCH_HOUSING_WORDS)) { searchOpen('housing', ''); return; }
+    searchAsk(raw);
 }
 
 const searchGo = document.getElementById('searchGo');

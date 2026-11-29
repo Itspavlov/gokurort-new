@@ -222,7 +222,7 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && docume
 // «Карта» у карточки услуги: где причал или куда подойти, и ссылки на маршрут
 function openServiceMap(s) {
     if (!s || !s.coords) { showToast('Автор не отметил точку на карте'); return; }
-    const m = openPointMap({ title: s.title || 'Услуга', place: s.place, coords: s.coords, pin: 'flag', panel: dvRouteHTML(s.coords), landmark: s.mapPhoto || '' });
+    const m = openPointMap({ title: s.title || 'Развлечение', place: s.place, coords: s.coords, pin: 'flag', panel: dvRouteHTML(s.coords), landmark: s.mapPhoto || '' });
     // в ленте у карточки только признак, что фото есть: докачиваем его, пока карта уже открыта
     if (s.hasMapPhoto && !s.mapPhoto && s.id) {
         fetch(SERVER_URL + '/api/services/' + encodeURIComponent(s.id)).then(r => r.json())
@@ -235,13 +235,13 @@ const dvPeople = (e) => e.max ? `${e.joins} из ${e.max}` : (e.joins ? String(e
 let dvTab = 'dviz', dvSvcCat = '', dvSvcQ = '';
 
 function dvDockHTML() {
-    if (dvTab === 'svc') return '<div class="dock-actions svc-dock"><button type="button" class="dv-svc-add" data-sv="new"><i class="fas fa-plus"></i> Разместить услугу</button></div>';
+    if (dvTab === 'svc') return '<div class="dock-actions svc-dock"><button type="button" class="dv-svc-add" data-sv="new"><i class="fas fa-plus"></i> Добавить развлечение</button></div>';
     return '<div class="dock-actions dv-create-dock"><button type="button" class="dock-btn main" id="dvCreate"><i class="fas fa-plus"></i> Создать поиск</button></div>';
 }
 function dvPaneHTML() {
     if (dvTab === 'svc') {
         return `<div class="dv-svc" id="dvSvc">
-            <div class="sec-note"><b>Чат развлечений.</b> Публикуйте карточки чаще, чтобы всегда быть на виду.</div>
+            <div class="sec-note">Карточку можно поднимать наверх раз в 6 часов. Договариваться можно в личных сообщениях.</div>
             <div class="dv-svc-bar">
                 <button type="button" class="dv-sbtn${dvSvcQ ? ' on' : ''}" id="dvSBtn" aria-label="Поиск" aria-expanded="${dvSvcQ ? 'true' : 'false'}"><i class="fas fa-magnifying-glass"></i></button>
                 <div class="dv-cat"><button type="button" class="dv-cat-btn" id="dvCatBtn" aria-haspopup="listbox" aria-expanded="false"><span id="dvCatLbl"></span><i class="fas fa-chevron-down"></i></button><div class="dv-cat-menu" id="dvCatMenu" role="listbox" hidden></div></div>
@@ -271,8 +271,8 @@ function dvTour(force) {
         try { new Image().src = 'images/tip-services.jpg?v=2'; } catch (_) {}
         runTour('dv-svc4', [
             helpStep(),
-            { sel: '.dv-tab[data-dvt="svc"]', pulse: true, img: 'images/tip-services.jpg?v=2', imgRatio: '760 / 672', imgAlt: 'Пример карточки морской прогулки', title: 'Готовые услуги', text: 'Так выглядит услуга: фото, цена, организатор и кнопки «Написать» и «Позвонить». Фото листаются свайпом, сердце добавляет в избранное.' },
-            { sel: '.dv-svc-add', title: 'Кнопка «Разместить услугу»', text: 'Катаете на катере, водите экскурсии, возите на джипах? Нажмите, заполните форму с фото и ценой: карточку увидят все.' }
+            { sel: '.dv-tab[data-dvt="svc"]', pulse: true, img: 'images/tip-services.jpg?v=2', imgRatio: '760 / 672', imgAlt: 'Пример карточки морской прогулки', title: 'Развлечения', text: 'Так выглядит карточка: фото, цена, организатор и кнопки «Написать» и «Позвонить». Фото листаются свайпом, сердце добавляет в избранное.' },
+            { sel: '.dv-svc-add', title: 'Кнопка «Добавить развлечение»', text: 'Катаете на катере, водите экскурсии, возите на джипах? Нажмите, заполните форму с фото и ценой: карточку увидят все.' }
         ], force);
     } else {
         runTour('dv-dviz2', [
@@ -298,7 +298,7 @@ function openDvizScreen(tab) {
         <div class="chat-header room-head">
             <button class="chat-back-btn" onclick="closeGroup()" aria-label="Назад"><i class="fas fa-arrow-left"></i></button>
             <div class="seek-bar dv-tabs"><div class="seek-tabs" role="tablist" aria-label="Раздел">
-            <button type="button" role="tab" class="seek-tab dv-tab" data-dvt="svc"><span>Готовые услуги</span><b>морские прогулки, экскурсии и др.</b></button>
+            <button type="button" role="tab" class="seek-tab dv-tab" data-dvt="svc"><span>Развлечения</span><b>морские прогулки, экскурсии и др.</b></button>
             ${dvOn ? '<button type="button" role="tab" class="seek-tab dv-tab" data-dvt="dviz"><span>Сейчас ищут</span><b>компанию на отдых</b></button>' : ''}
         </div></div>
             <button type="button" class="chat-header-btn chat-help-btn" onclick="dvTour(true)" aria-label="Подсказки"><i class="fas fa-question"></i></button>
@@ -350,7 +350,7 @@ function dvPaintSvc() {
     }
     const list = serviceFeed.filter(s => (!dvSvcCat || (s.tag || 'other') === dvSvcCat)
         && (!dvSvcQ || ((s.title || '') + ' ' + (SV_TAGS[s.tag] || '') + ' ' + (s.city || '')).toLowerCase().includes(dvSvcQ)));
-    if (!list.length) { grid.innerHTML = `<div class="dv-empty" style="grid-column:1/-1"><i class="fas fa-ship"></i><b>${serviceFeed.length ? 'Ничего не нашлось' : 'Пока нет готовых услуг'}</b><span>${serviceFeed.length ? 'Попробуйте другое слово или категорию.' : 'Катаете на катере или водите экскурсии? Разместите услугу кнопкой внизу.'}</span></div>`; return; }
+    if (!list.length) { grid.innerHTML = `<div class="dv-empty" style="grid-column:1/-1"><i class="fas fa-ship"></i><b>${serviceFeed.length ? 'Ничего не нашлось' : 'Пока нет развлечений'}</b><span>${serviceFeed.length ? 'Попробуйте другое слово или категорию.' : 'Катаете на катере или водите экскурсии? Добавьте карточку кнопкой внизу.'}</span></div>`; return; }
     // Плитки не пересоздаём, если они не менялись: раньше при входе лента рисовалась дважды (из памяти и после ответа сервера),
     // и картинки на долю секунды мигали. Теперь неизменившиеся плитки остаются на месте, а новые и изменённые заменяются.
     const acc = typeof getAccount === 'function' ? getAccount() : null, me = acc ? acc.id : '';

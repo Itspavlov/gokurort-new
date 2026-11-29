@@ -463,7 +463,7 @@ function openGroupChat(group, messages) {
             <div class="chat-welcome">
                 <div class="chat-welcome-icon"><i class="fas fa-users"></i></div>
                 <div class="chat-welcome-title">Ваша группа</div>
-                <div class="chat-welcome-text">Скидывайте сюда объявления (удерживайте объявление в чате «Жильё» → «Добавить в мою группу»), ставьте реакции и выбирайте вместе.</div>
+                <div class="chat-welcome-text">Скидывайте сюда объявления (удерживайте объявление в разделе «Жильё» → «Добавить в мою группу»), ставьте реакции и выбирайте вместе.</div>
             </div>
         </div>
         <div class="chat-input-wrapper">

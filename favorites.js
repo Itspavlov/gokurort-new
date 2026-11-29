@@ -91,7 +91,7 @@ function recentCardHTML(l) {
 let favList = [], favSvc = [], favReqs = [];
 function paintFavSections() {
     const fav = document.getElementById('favBox'), rec = document.getElementById('recentBox');
-    const svBlock = favSvc.length && typeof serviceFeedHTML === 'function' ? `<div class="opt-sec fav-svc-h">Услуги: ${favSvc.length}</div><div class="fav-svc sv-grid">${favSvc.map(serviceFeedHTML).join('')}</div>` : '';
+    const svBlock = favSvc.length && typeof serviceFeedHTML === 'function' ? `<div class="opt-sec fav-svc-h">Развлечения: ${favSvc.length}</div><div class="fav-svc sv-grid">${favSvc.map(serviceFeedHTML).join('')}</div>` : '';
     const tripBlock = favReqs.length ? `<div class="opt-sec fav-svc-h">Поездки: ${favReqs.length}</div>${favReqs.map(favTripHTML).join('')}` : '';
     if (fav) fav.innerHTML = favList.length || favSvc.length || favReqs.length ? (favList.length ? favList.map(l => favCardHTML(l, true)).join('') : '') + svBlock + tripBlock
         : `<div class="req-empty"><i class="fas fa-heart"></i><b>Пока пусто</b><span>${getToken() ? 'Нажмите «В избранное» в карточке жилья, чтобы вернуться к нему позже.' : 'Войдите в аккаунт, чтобы сохранять жильё в избранное.'}</span></div>`;

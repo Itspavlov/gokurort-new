@@ -74,7 +74,7 @@ function paintSubs(list) {
             <div class="sub-main"><b>${e(s.name)}</b><span>${e(searchSummary(s.filter).join(' · '))}</span></div>
             <button type="button" class="sub-show" data-a="show">Показать</button>
             <button type="button" class="sub-del" data-a="del" aria-label="Удалить подписку"><i class="fas fa-trash"></i></button>
-        </div>`).join('') : '<p class="rv-empty">Подписок пока нет. Откройте фильтры в чате «Жильё», задайте условия и нажмите «Следить за этим поиском».</p>';
+        </div>`).join('') : '<p class="rv-empty">Подписок пока нет. Откройте фильтры в разделе «Жильё», задайте условия и нажмите «Следить за этим поиском».</p>';
 }
 
 function openSearchSubs() {

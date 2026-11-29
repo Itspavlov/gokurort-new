@@ -15,7 +15,7 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Архипо-Осиповка => Arkhipo-Osipovka
 Твой => Your
 курорт => resort
-Общайся, размещай карточки, находи жильё, работу, друзей и развлечения => Chat, post cards, find housing, jobs, friends and fun
+Общайся, размещай карточки, находи жильё, работу, поездки и развлечения => Chat, post cards, find housing, jobs, rides and activities
 Найти => Search
 Жильё => Housing
 Аренда жилья у моря => Housing rental by the sea
@@ -32,7 +32,7 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Мои публикации => My posts
 Все ваши объявления, запросы и карточки => All your listings, requests and cards
 Сообщения => Messages
-Личные чаты с хозяевами => Private chats with hosts
+Личные диалоги и группа друзей => Private chats and your friends group
 Главная => Home
 Профиль => Profile
 Избранное => Favorites
@@ -167,9 +167,9 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Категория => Category
 Все категории => All categories
 Ничего не нашлось => Nothing found
-Пока нет готовых услуг => No ready-made activities yet
+Пока нет развлечений => No activities yet
 Попробуйте другое слово или категорию. => Try another word or category.
-Катаете на катере или водите экскурсии? Разместите услугу кнопкой внизу. => Run boat trips or tours? Post an activity with the button below.
+Катаете на катере или водите экскурсии? Добавьте карточку кнопкой внизу. => Do you run boat trips or tours? Add a card with the button below.
 идёт => going
 идут => going
 Я с вами => I'm in
@@ -199,7 +199,6 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Движ опубликован! => Meetup published!
 Маршрут · Яндекс => Route · Yandex
 Убрать => Remove
-Разместить услугу => Post an activity
 Загружаю… => Loading…
 найди компанию на отдых => find company for a holiday
 отдыхайте вместе => relax together
@@ -404,7 +403,7 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Выйти из аккаунта => Sign out
 Выберите аватарку => Choose an avatar
 Имя => Name
-Имя видят все: в чатах, отзывах и объявлениях. Менять можно раз в сутки. => Everyone sees your name: in chats, reviews and listings. You can change it once a day.
+Имя видят все: в сообщениях, отзывах и объявлениях. Менять можно раз в сутки. => Everyone sees your name: in messages, reviews and listings. You can change it once a day.
 Телефон => Phone
 Город => City
 О себе => About me
@@ -589,7 +588,7 @@ YuGi YuGi — жильё, работа, попутчики и развлечен
 Вы хозяин? => Are you a host?
 В мои публикации => To my posts
 Посуточно или надолго => Daily or long-term
-Чаты по темам => Chats by topic
+Разделы => Sections
 Нижняя панель => Bottom bar
 проверенные => verified
 Задайте хотя бы один фильтр => Set at least one filter
@@ -895,4 +894,18 @@ English => English
 Фото слишком большое. Попробуйте другое => The photo is too large. Try another one
 Не удалось загрузить. Проверьте интернет и откройте это окно ещё раз. => Could not load. Check your connection and open this window again.
 Не удалось отправить. Попробуйте ещё раз. => Could not send. Please try again.
+Идеи для отдыха и поездок => Ideas for leisure and trips
+Например: квартира, катер, такси => For example: apartment, boat, taxi
+Проверен => Verified
+Не проверен => Not verified
+Кнопка «Добавить развлечение» => The “Add an activity” button
+Подписок пока нет. Откройте фильтры в разделе «Жильё», задайте условия и нажмите «Следить за этим поиском». => No subscriptions yet. Open the filters in “Housing”, set your conditions and tap “Follow this search”.
+Готовые предложения с ценами от организаторов: пишите им прямо из карточки. => Ready-made offers with prices from organizers: message them right from the card.
+Где искать? => Where to search?
+Выберите раздел: => Choose a section:
+Попробуйте другое слово или закройте поиск, чтобы увидеть все карточки. => Try another word or close the search to see all cards.
+Должность или место => Job title or place
+Организаторы => Organizers
+Карточку можно поднимать наверх раз в 6 часов. Договариваться можно в личных сообщениях. => You can move a card to the top once every 6 hours. Arrange the details in private messages.
+Нажмите кнопку внизу и добавьте карточку: она появится в ленте раздела. Договариваться можно в личных сообщениях. => Tap the button below and add a card: it will appear in the section feed. Arrange the details in private messages.
 `;
