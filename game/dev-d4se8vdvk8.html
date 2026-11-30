@@ -4650,7 +4650,7 @@ function spMakeStackNew(M, withLights) {
   const st = new THREE.Group(); st.scale.setScalar(0.0254);
   const get = (nm) => { let f = null; M.nw.traverse((o) => { if (!f && o.name && o.name.indexOf(nm) === 0 && o.children.length + (o.isMesh ? 1 : 0) > 0 && o.parent) f = o; }); const c = f.clone(); c.position.y += 16; c.rotation.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); return c; };
   const e = get('et'), sl = get('srbL'), sr = get('srbR'), o = get('orb'); [e, sl, sr, o].forEach((x) => st.add(x));
-  st.traverse((m) => { if (m.isMesh) { m.castShadow = !!withLights; m.receiveShadow = false; if (m.material) m.material.side = THREE.FrontSide; } });
+  st.traverse((m) => { if (m.isMesh) { m.castShadow = !!withLights; m.receiveShadow = false; if (m.material) { const mm = m.material; mm.side = THREE.FrontSide; mm.transparent = false; mm.opacity = 1; mm.depthWrite = true; mm.depthTest = true; mm.alphaTest = 0; mm.needsUpdate = true; } m.renderOrder = 2; } });
   const fl = [], mk = (x, y, z, r, len, col) => { const f = spFlame(r, len, col); f.position.set(x, y, z); st.add(f); fl.push(f); return f; };
   [[430, 86, 0], [345, 70, -70], [345, 70, 70]].forEach(([x, y, z]) => mk(x, y, z, 26, 520, 0));
   const srbs = [sl, sr]; srbs.forEach((b) => { const f = mk(b.position.x, 92, b.position.z, 62, 1500, 1); f.userData.srb = b; });
@@ -4664,7 +4664,7 @@ function spMakeStack(M, withLights) {
   const o = new THREE.Group(); o.add(M.orb.clone());
   o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
   o.position.set(360, 940, 0); st.add(o);
-  st.traverse((m) => { if (m.isMesh) { m.castShadow = !!withLights; m.receiveShadow = false; if (m.material) m.material.side = THREE.FrontSide; } });
+  st.traverse((m) => { if (m.isMesh) { m.castShadow = !!withLights; m.receiveShadow = false; if (m.material) { const mm = m.material; mm.side = THREE.FrontSide; mm.transparent = false; mm.opacity = 1; mm.depthWrite = true; mm.depthTest = true; mm.alphaTest = 0; mm.needsUpdate = true; } m.renderOrder = 2; } });
   // пламя: 3 главных двигателя орбитера и 2 ускорителя (в дюймах стека)
   const fl = [];
   const mk = (x, y, z, r, len, col) => { const f = spFlame(r, len, col); f.position.set(x, y, z); st.add(f); fl.push(f); return f; };
@@ -4783,7 +4783,7 @@ SPC.oy = 0; SPC.op = 0;
   let d = null;
   const ok = (e) => (SPC.st === 'launch' || SPC.on3) && e.target && e.target.tagName === 'CANVAS';
   addEventListener('pointerdown', (e) => { if (ok(e)) d = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, true);
-  addEventListener('pointermove', (e) => { if (!d || e.pointerId !== d.id) return; SPC.oy -= (e.clientX - d.x) * 0.006; SPC.op = Math.max(-1.2, Math.min(1.2, SPC.op + (e.clientY - d.y) * 0.005)); d.x = e.clientX; d.y = e.clientY; }, true);
+  addEventListener('pointermove', (e) => { if (!d || e.pointerId !== d.id) return; SPC.oy -= (e.clientX - d.x) * 0.006; if (SP3.view === 'cock' || SPC.ph === 'cabin') SPC.oy = Math.max(-3, Math.min(3, SPC.oy)); SPC.op = Math.max(-1.35, Math.min(1.35, SPC.op + (e.clientY - d.y) * 0.005)); d.x = e.clientX; d.y = e.clientY; }, true);
   const up = (e) => { if (d && e.pointerId === d.id) d = null; }; addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
 })();
 function spOrbit(cp, look, up) {   // повернуть точку камеры вокруг цели
@@ -5384,7 +5384,7 @@ function spBlackHole() {   // гравитационная линза (искр�
 function spDeepBuild() {
   if (SPD.sc) return;
   const sc = SPD.sc = new THREE.Scene(); SPD.cam = new THREE.PerspectiveCamera(60, 1, 1, 3e5);
-  const sk = new THREE.Mesh(new THREE.SphereGeometry(2.5e5, 48, 24), new THREE.MeshBasicMaterial({ map: SP3.tex.stars, side: THREE.BackSide, depthWrite: false, color: 0xaaaaaa })); sk.renderOrder = -10; sc.add(sk);
+  const sk = new THREE.Mesh(new THREE.SphereGeometry(2.5e5, 48, 24), new THREE.MeshBasicMaterial({ map: SP3.tex.stars, side: THREE.BackSide, depthWrite: false, color: 0xaaaaaa })); sk.renderOrder = -10; sc.add(sk); SPD.sk = sk;
   // звёзды вокруг корабля: точки + «полосы» на скорости света
   const n = SPC.lite ? 2200 : 5000, B = 3000; SPD.n = n; SPD.B = B;
   const P = new Float32Array(n * 3), L = new Float32Array(n * 6), C = new Float32Array(n * 6);
@@ -5401,18 +5401,19 @@ function spDeepBuild() {
   K.g.scale.setScalar(0.0254 * 0.55); const sh = new THREE.Group(); sh.add(K.g); if (K.nw) K.g.position.set(-K.oc.x * 0.0254 * 0.55, -K.oc.y * 0.0254 * 0.55, -K.oc.z * 0.0254 * 0.55); else K.g.position.set(-360 * 0.0254 * 0.55, -1000 * 0.0254 * 0.55, 0); sc.add(sh); SPD.ship = sh; SPD.K = K;
   const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(0.4, 1, 0.3); sc.add(dl); sc.add(new THREE.AmbientLight(0x8090b0, 0.35));
 }
-function spDeepPlace() {   // галактика впереди, две чёрные дыры по пути
-  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(SPD.q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(SPD.q), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(SPD.q);
-  SPD.galPos = SPD.pos.clone().addScaledVector(f, 52000).addScaledVector(up, -6000);
-  SPD.gal.quaternion.copy(SPD.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, Math.random() * 6, 0.2)));
-  SPD.bhPos = [SPD.pos.clone().addScaledVector(f, 9000).addScaledVector(rt, -1400).addScaledVector(up, 350), SPD.pos.clone().addScaledVector(f, 26000).addScaledVector(rt, 2200).addScaledVector(up, -700)];
+function spDeepPlace(near) {   // цель впереди; у каждой точки входа свой масштаб, наклон и фон
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(SPD.q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(SPD.q), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(SPD.q), pr = SPD.prof, R = pr ? pr.R : 14000;
+  const dist = pr ? (near ? R * (pr.near || 1.7) : R * 3.4) : 52000;
+  SPD.galPos = SPD.pos.clone().addScaledVector(f, pr && pr.inside ? 0 : dist).addScaledVector(up, pr ? -R * 0.12 : -6000);
+  SPD.gal.quaternion.copy(SPD.q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6.28));
+  SPD.bhPos = pr && pr.bh ? [SPD.galPos.clone()] : (pr ? [] : [SPD.pos.clone().addScaledVector(f, 9000).addScaledVector(rt, -1400).addScaledVector(up, 350), SPD.pos.clone().addScaledVector(f, 26000).addScaledVector(rt, 2200).addScaledVector(up, -700)]);
 }
 function spWarpStart(fromPeer) {
   if (!fromPeer) spMpEv('warp');
-  spDeepBuild(); SPD.pos.set(0, 0, 0); SPD.q.copy(SP3.camQ || new THREE.Quaternion()); spDeepPlace(); SPD.v = 30;
+  spDeepBuild(); const dk = (typeof GAL !== 'undefined' && GAL.dest && GAL.dest.k) || 'mw'; try { GAL.dest = null; } catch (e) {} SCN.T = 0; scApply(dk); SPD.pos.set(0, 0, 0); SPD.q.copy(SP3.camQ || new THREE.Quaternion()); spDeepPlace(); SPD.v = 30;
   spFade('#cfe0ff', 1, 250); setTimeout(() => spFade('#cfe0ff', 0, 900), 260);
   SPC.ph = 'deep'; SPC.t = 0; spBig('Скорость света'); setTimeout(() => spBig(''), 1600); try { audio.rumble && audio.rumble(0.5); } catch (e) {}
-  toast('Звёзды растягиваются… Впереди — Млечный Путь и чёрные дыры', 3600);
+  toast(dk === 'mw' ? 'Звёзды растягиваются… Впереди — Млечный Путь' : 'Звёзды растягиваются… Летим к цели', 3600);
 }
 function spDeepFrame(dt) {
   if (SOL.mapOn) { solMapFrame(dt); return; }
@@ -5425,7 +5426,9 @@ function spDeepFrame(dt) {
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(D.q), step = D.v * dt;
   D.pos.addScaledVector(f, step);
   // прошли галактику — впереди новая (полёт бесконечный)
-  if (D.pos.clone().sub(D.galPos).dot(f) > 22000) spDeepPlace();
+  if (!(D.prof && D.prof.inside) && D.pos.clone().sub(D.galPos).dot(f) > (D.prof ? D.prof.R * 1.6 : 22000)) spDeepPlace();
+  SCN.T += dt; if (D.prof && D.prof._anim) D.prof._anim(SCN.T);
+  { const k = Math.max(0, 1 - D.pos.distanceTo(D.galPos) / ((D.prof ? D.prof.R : 14000) * 1.1)); D.pts.material.size = 1.7 + 2.4 * k; }
   // звёзды: сдвигаем против движения и заворачиваем в куб вокруг корабля; «хвосты» по скорости
   const P = D.P, L = D.L, B = D.B, h = B / 2, ln = Math.min(900, D.v * 0.09), inv = new THREE.Quaternion().copy(D.q).invert(), fl = f.clone();
   for (let i = 0; i < D.n; i++) {
@@ -5435,10 +5438,11 @@ function spDeepFrame(dt) {
     L[i * 6] = x; L[i * 6 + 1] = y; L[i * 6 + 2] = z; L[i * 6 + 3] = x - fl.x * ln; L[i * 6 + 4] = y - fl.y * ln; L[i * 6 + 5] = z - fl.z * ln;
   }
   D.pts.geometry.attributes.position.needsUpdate = true; D.lines.geometry.attributes.position.needsUpdate = true;
-  D.lines.visible = D.v > 120; D.pts.material.opacity = D.v > 600 ? 0.3 : 1;
+  D.lines.visible = D.v > 120; D.pts.material.opacity = (D.v > 600 ? 0.3 : 0.55) * (D.prof && D.prof.pOp || 1);
   D.gal.position.copy(D.galPos).sub(D.pos);
   // чёрные дыры: падающее вещество и притяжение корабля
-  D.bh.forEach((b) => {
+  D.bh.forEach((b, bi) => {
+    if (!D.bhPos[bi]) { b.visible = false; return; } b.visible = true;
     const u = b.userData, P = u.pts.geometry.attributes.position.array, C = u.pts.geometry.attributes.color.array, st = u.st, Rh = u.Rh;
     for (let i = 0; i < u.n; i++) {
       let r = st[i * 3], a = st[i * 3 + 1]; const k = Rh / r;
@@ -5462,14 +5466,14 @@ function spDeepFrame(dt) {
       }
     }
   });
-  D.bh.forEach((b, i) => { b.position.copy(D.bhPos[i]).sub(D.pos); b.userData.lens.material.uniforms.uC.value.copy(b.position); b.userData.disk.material.uniforms.uT.value = t; b.userData.disk.lookAt(0, 0, 0); b.userData.disk.rotateX(1.25); });
+  D.bh.forEach((b, i) => { if (!D.bhPos[i]) return; b.position.copy(D.bhPos[i]).sub(D.pos); b.userData.lens.material.uniforms.uC.value.copy(b.position); b.userData.disk.material.uniforms.uT.value = t; b.userData.disk.lookAt(0, 0, 0); b.userData.disk.rotateX(1.25); });
   D.ship.visible = SP3.view !== 'cock';
   if (D.ship.visible) { D.ship.quaternion.copy(D.q).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0)))); D.ship.position.set(0, -5.5, -34).applyQuaternion(D.q); D.shipC = D.ship.position.clone(); D.K.fl.forEach((f) => { f.material.uniforms.uT.value += dt; }); }
   const cam = D.cam, asp = (app.clientWidth || 360) / (app.clientHeight || 640), fv = ((asp < 1 ? 72 : 58) + Math.min(32, D.v / 150)) * (SP3.view === 'cock' && SPC.cab ? (SPC.cab.zoom || 1) : 1);
   cam.position.set(0, 0, 0); cam.quaternion.copy(D.q);
   if (SP3.view !== 'cock' && (SPC.oy || SPC.op)) { const up = new THREE.Vector3(0, 1, 0).applyQuaternion(D.q), c2 = spOrbit(new THREE.Vector3(), D.shipC, up); cam.position.copy(c2); cam.lookAt(D.shipC); cam.up.copy(up); cam.lookAt(D.shipC); }
   if (SP3.view === 'cock') cam.quaternion.multiply(spCabinBuild().cam.quaternion); cam.aspect = asp; cam.fov += (fv - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix();
-  const R = renderer, ac = R.autoClear; R.autoClear = false; R.setClearColor(0, 1); R.clear(); R.render(D.sc, cam);
+  const R = renderer, ac = R.autoClear; R.autoClear = false; R.setClearColor(0, 1); R.clear(); scRender(R, D.sc, cam);
   if (SP3.view === 'cock') { SP3.camN.aspect = asp; SP3.camN.fov = cam.fov; spCockRender(R); }
   R.autoClear = ac;
   const U = spUI(); if ((SPC.hudT = (SPC.hudT || 0) - 1) <= 0) { SPC.hudT = 6; U.info.textContent = 'Скорость: ' + (D.v > 100 ? '×' + Math.round(D.v / 10) + ' скоростей света' : spFmt(D.v * 300) + ' км/с') + '\nДо галактики: ' + spFmt(dist * 3) + ' св. лет\nРычаг вверх до упора — свет'; }
@@ -5518,7 +5522,7 @@ function spFrame(dt) {
   else if (SPC.ph === 'mland' || SPC.ph === 'moon' || SPC.ph === 'mup') spMoonFrame(dt);
   else spFrame3(dt);
 }
-try { window.SPC = SPC; window.SP3 = SP3; window.SPD = SPD; window.SPM = SPM; window.spPress = spPress; window.spIntTap = spIntTap; window.spMoonUp = spMoonUp; window.spWarpStart = spWarpStart; window.spEnterSpace = spEnterSpace; } catch (e) {}
+try { window.SPC = SPC; window.SP3 = SP3; window.SPD = SPD; window.SPM = SPM; window.spPress = spPress; window.spIntTap = spIntTap; window.spLpDo = spLpDo; window.spCanCtl = spCanCtl; window.spMoonUp = spMoonUp; window.spWarpStart = spWarpStart; window.spEnterSpace = spEnterSpace; window.spDeepPlace = spDeepPlace; } catch (e) {}
 
 // ================= КАБИНА-САЛОН: можно ходить, два кресла, штурвалы, голубая подсветка (метры, пол y=0) =================
 const SP_CAB = new THREE.Vector3(SP_PAD.x, 40, SP_PAD.z - 15.5);   // где «находится» салон в мире (для сети — рядом с люком)
@@ -5608,6 +5612,7 @@ function spCabModel(C) {
         if (o.isMesh) {
           const m = o.material; if (m) { if (m.metalness > 0.5) m.metalness = 0.5; if (env) { m.envMap = env; m.envMapIntensity = 0.9; } if (m.name === 'Glass') { m.transparent = true; m.depthWrite = false; } if (m.emissiveMap) { m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = 1.15; } m.needsUpdate = true; }
         }
+        if (o.name === 'SCREEN_shuttle' || o.name === 'MFD_Bezel_shuttle') o.visible = false;
         if (o.userData && o.userData.interactive) { o.userData.on = o.userData.state === 'ON' || o.userData.state === 'PULLED'; C.ints.push(o); }
       });
       sc.add(g.scene); C.model = g.scene;
@@ -5685,7 +5690,7 @@ function spCabHero(dt, canWalk) {
   hero.root.visible = C.seat < 0;
   const k = 1 - Math.exp(-4 * dt); C.cp.lerp(tp, k); C.cl.lerp(tl, k);
   // обзор: тянешь по экрану — камера поворачивается на месте (стоя — вокруг героя)
-  const lk = C.cl.clone().sub(C.cp), yw = Math.max(-1.9, Math.min(1.9, -SPC.oy)), pt2 = Math.max(-0.9, Math.min(0.9, SPC.op));
+  const lk = C.cl.clone().sub(C.cp), yw = Math.max(-3.0, Math.min(3.0, -SPC.oy)), pt2 = Math.max(-1.35, Math.min(1.35, SPC.op));
   lk.applyAxisAngle(new THREE.Vector3(0, 1, 0), yw); const rt = new THREE.Vector3().crossVectors(lk, new THREE.Vector3(0, 1, 0)).normalize(); lk.applyAxisAngle(rt, -pt2);
   C.cam.position.copy(SP_CAB).add(C.cp); C.cam.lookAt(SP_CAB.clone().add(C.cp).add(lk));
   const steer = C.seat >= 0 && spCanCtl() ? 1 : 0;
@@ -5795,23 +5800,27 @@ try { window.SPMP = SPMP; window.spMpRecv = spMpRecv; window.spCanCtl = spCanCtl
 
 // ================= ПУЛЬТ ЗАПУСКА: 4 кнопки на приборной панели (1 → 2 → СТАРТ → ПУСК) =================
 SPC.ign = { b: [0, 0, 0, 0] };
-function spLaunchPanel(sc) {
-  const g = new THREE.Group(); g.position.set(0, 0.6, -0.76); g.rotation.x = -0.5; g.scale.setScalar(0.8); sc.add(g);
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 340; const x = c.getContext('2d');
-  const gr = x.createLinearGradient(0, 0, 0, 340); gr.addColorStop(0, '#9aa0a8'); gr.addColorStop(1, '#6c7279'); x.fillStyle = gr; x.fillRect(0, 0, 1024, 340);
-  x.strokeStyle = '#3a3f46'; x.lineWidth = 6; x.strokeRect(5, 5, 1014, 330);
-  for (let i = 0; i < 1024; i += 40) { x.fillStyle = (i / 40) % 2 ? '#f2c230' : '#1b1d21'; x.beginPath(); x.moveTo(i, 318); x.lineTo(i + 40, 318); x.lineTo(i + 20, 334); x.lineTo(i - 20, 334); x.fill(); }
-  x.fillStyle = '#16191d'; x.font = 'bold 26px Arial'; x.textAlign = 'center';
-  ['ДВИГАТЕЛЬ 1', 'ДВИГАТЕЛЬ 2', 'СТАРТ', 'ПУСК'].forEach((t, i) => { const px = 128 + i * 256; x.fillText(t, px, 52); x.font = 'bold 20px Arial'; x.fillStyle = '#2a2f36'; x.fillText(['ENG 1 START', 'ENG 2 START', 'SEQ START', 'LAUNCH'][i], px, 298); x.font = 'bold 26px Arial'; x.fillStyle = '#16191d'; });
+function spLaunchPanel(sc) {   // компактный блок запуска в приборной панели: 4 тумблера на месте центрального экрана
+  const g = new THREE.Group(); g.position.set(0, 0.809, -0.991); g.rotation.x = -0.258; sc.add(g);
+  const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d');
+  x.fillStyle = '#23282e'; x.fillRect(0, 0, 900, 600); x.strokeStyle = '#0d0f12'; x.lineWidth = 10; x.strokeRect(5, 5, 890, 590);
+  x.fillStyle = '#c9ced4'; x.font = 'bold 44px Arial'; x.textAlign = 'center'; x.fillText('ЗАПУСК  ·  LAUNCH SEQ', 450, 70);
+  x.strokeStyle = '#d8b02a'; x.lineWidth = 4; x.beginPath(); x.moveTo(40, 96); x.lineTo(860, 96); x.stroke();
+  const L1 = ['ДВИГ. 1', 'ДВИГ. 2', 'СТАРТ', 'ПУСК'], L2 = ['ENG 1', 'ENG 2', 'SEQ', 'LAUNCH'];
+  for (let i = 0; i < 4; i++) { const px = 112 + i * 225; x.fillStyle = '#e8ecef'; x.font = 'bold 44px Arial'; x.fillText(L1[i], px, 520); x.fillStyle = '#8f98a2'; x.font = '34px Arial'; x.fillText(L2[i], px, 565); x.fillStyle = '#d8b02a'; x.font = 'bold 40px Arial'; x.fillText(String(i + 1), px, 175);
+    x.strokeStyle = '#6b737c'; x.lineWidth = 3; x.beginPath(); x.arc(px, 350, 92, 0, 6.2832); x.stroke(); x.fillStyle = '#c2c7cd'; x.font = '28px Arial'; x.fillText('ВКЛ', px, 232); x.fillText('ВЫКЛ', px, 480); }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.34, 0.04), [0, 1, 2, 3, 4, 5].map((i) => i === 4 ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshLambertMaterial({ color: 0x555b62 }))); g.add(plate);
-  const caps = [], leds = [], caps0 = [0xc8321e, 0xc8321e, 0xe5b422, 0x2a9d4c];
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.2, 0.012), [0, 1, 2, 3, 4, 5].map((i) => i === 4 ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshLambertMaterial({ color: 0x1b1f24 }))); plate.position.z = -0.006; g.add(plate);
+  const caps = [], leds = [], tips = [], caps0 = [0, 0, 0, 0], met = new THREE.MeshStandardMaterial({ color: 0xd5d9de, metalness: 0.7, roughness: 0.3 }), dk = new THREE.MeshLambertMaterial({ color: 0x14171a });
   for (let i = 0; i < 4; i++) {
-    const px = (i - 1.5) * 0.25, ring = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.09, 0.03, 28), new THREE.MeshLambertMaterial({ color: 0x23272c })); ring.rotation.x = Math.PI / 2; ring.position.set(px, -0.01, 0.03); g.add(ring);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.07, 0.04, 28), new THREE.MeshLambertMaterial({ color: caps0[i], emissive: 0x000000 })); cap.rotation.x = Math.PI / 2; cap.position.set(px, -0.01, 0.06); g.add(cap); caps.push(cap);
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), new THREE.MeshBasicMaterial({ color: 0x551111 })); led.position.set(px, 0.115, 0.03); g.add(led); leds.push(led);
+    const px = (i - 1.5) * 0.0750, bz = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.006, 6), dk); bz.rotation.x = Math.PI / 2; bz.position.set(px, -0.0035, 0.003); g.add(bz);
+    const lev = new THREE.Group(); lev.position.set(px, -0.0035, 0.006); g.add(lev);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0036, 0.028, 10), met); rod.rotation.x = Math.PI / 2; rod.position.z = 0.014; lev.add(rod);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0046, 12, 8), new THREE.MeshLambertMaterial({ color: 0xe8ecef, emissive: 0x000000 })); tip.position.z = 0.029; lev.add(tip); tips.push(tip);
+    const led = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 14), new THREE.MeshBasicMaterial({ color: 0x4a1515 })); led.position.set(px, 0.058, 0.0005); g.add(led); leds.push(led);
+    lev.rotation.x = 0.55; caps.push(lev);
   }
-  return { g, caps, leds, caps0, press: [0, 0, 0, 0] };
+  return { g, caps, leds, tips, caps0, press: [0, 0, 0, 0] };
 }
 function spLpApply(i) {
   const I = SPC.ign.b; i |= 0; if (i < 0 || i > 3) return;
@@ -5822,23 +5831,27 @@ function spLpTap(x, y) {
   const C = SPC.cab; if (!C || !C.LP || SPC.ph !== 'cabin') return false; const LP = C.LP, W = app.clientWidth || 360, H = app.clientHeight || 640;
   let best = -1, bd = 1e9; const v = new THREE.Vector3(); C.cam.updateMatrixWorld();
   LP.caps.forEach((cp, i) => { cp.getWorldPosition(v); v.project(C.cam); if (v.z > 1) return; const sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H, d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = i; } });
-  if (best < 0 || bd > Math.max(42, W * 0.07)) return false;
+  if (best < 0 || bd > Math.max(24, W * 0.04)) return false;
+  return spLpDo(best);
+}
+function spLpDo(best) {   // нажатие тумблера запуска: с экрана, по клику или по голосовой команде бортового ИИ
+  const C = SPC.cab; if (!C || !C.LP || SPC.ph !== 'cabin') return false;
   if (C.seat < 0) { toast('Сядь в кресло (кнопка «Сесть»), чтобы запускать двигатели', 2600); return true; }
   if (!spCanCtl()) { toast('Пульт у пилота — партнёр запускает ракету', 2400); return true; }
   const I = SPC.ign.b;
-  if (best === 0) { if (I[0]) { toast('Двигатель 1 уже работает', 1600); return true; } spLpApply(0); spMpEv('ign', 0); toast('Двигатель 1 запущен ✔ Теперь кнопка 2', 2600); }
+  if (best === 0) { if (I[0]) { toast('Двигатель 1 уже работает', 1600); return true; } spLpApply(0); spMpEv('ign', 0); toast('Двигатель 1 запущен ✔ Теперь тумблер 2', 2600); }
   else if (best === 1) { if (!I[0]) { toast('Сначала запусти двигатель 1', 2000); return true; } if (I[1]) return true; spLpApply(1); spMpEv('ign', 1); toast('Двигатель 2 запущен ✔ Теперь «СТАРТ»', 2600); }
-  else if (best === 2) { if (!I[1]) { toast('Сначала запусти оба двигателя: 1 и 2', 2200); return true; } if (I[2]) return true; spLpApply(2); spMpEv('ign', 2); toast('Системы готовы ✔ Жми «ПУСК»', 2600); }
-  else { if (!I[2]) { toast('Сначала нажми «СТАРТ»', 2000); return true; } spLpApply(3); spMpEv('ign', 3); spMpEv('go'); setTimeout(() => spLaunch(), 450); }
+  else if (best === 2) { if (!I[1]) { toast('Сначала запусти оба двигателя: 1 и 2', 2200); return true; } if (I[2]) return true; spLpApply(2); spMpEv('ign', 2); toast('Системы готовы ✔ Теперь «ПУСК»', 2600); }
+  else { if (!I[2]) { toast('Сначала включи «СТАРТ»', 2000); return true; } spLpApply(3); spMpEv('ign', 3); spMpEv('go'); setTimeout(() => spLaunch(), 450); }
   return true;
 }
 function spLpFrame(dt) {
   const C = SPC.cab; if (!C || !C.LP) return; const LP = C.LP, I = SPC.ign.b, now = performance.now() / 1000, nxt = I.indexOf(0);
   for (let i = 0; i < 4; i++) {
-    LP.press[i] = Math.max(0, LP.press[i] - dt); LP.caps[i].position.z = 0.06 - (LP.press[i] > 0 ? 0.022 : 0) - (I[i] ? 0.008 : 0);
+    LP.press[i] = Math.max(0, LP.press[i] - dt); const to = I[i] ? -0.55 : 0.55; LP.caps[i].rotation.x += (to + (LP.press[i] > 0 ? -0.12 : 0) - LP.caps[i].rotation.x) * Math.min(1, dt * 22);
     const on = I[i], blink = i === nxt && C.seat >= 0 && spCanCtl() && Math.floor(now * 2.5) % 2;
-    LP.leds[i].material.color.setHex(on ? 0x38ff6a : blink ? 0xffb020 : 0x551111);
-    LP.caps[i].material.emissive.setHex(on ? 0x114d22 : blink ? 0x553800 : 0x000000);
+    LP.leds[i].material.color.setHex(on ? 0x38ff6a : blink ? 0xffb020 : 0x4a1515);
+    LP.tips[i].material.emissive.setHex(on ? 0x1d5a2c : blink ? 0x553800 : 0x000000);
   }
 }
 (() => {
@@ -6236,7 +6249,7 @@ function galJump() {
   setTimeout(() => { spBig(''); if (typeof spMpEv === 'function') spMpEv('jump', d.k + GAL.destLv); spWarpStart(true); setTimeout(() => galArrive(d), 3600); }, 1900);
 }
 function galArrive(d) {
-  solCss(); const U = spUI();
+  solCss(); const U = spUI(); try { if (SPD.prof && SPD.prof.key === d.k) { SPD.pos.set(0, 0, 0); spDeepPlace(true); SPD.v = 60; SPC.thr = 0.35; spFade('#ffffff', 0, 900); } } catch (e) {}
   if (!GAL.arr) { const c = document.createElement('div'); c.id = 'galArr'; c.className = 'solCard'; c.style.cssText = 'position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(560px,86vw);max-height:46%'; c.hidden = true; U.root.appendChild(c); GAL.arr = c; solCardBind(c, (a) => { if (a === 'x') c.hidden = true; else if (a === 'f') { GAL.af++; galArrive(GAL.dest); } }); }
   if (GAL.arrK !== d.k) { GAL.arrK = d.k; GAL.af = 0; }
   const rows = d.i.map((r) => '<div><i>' + r[0] + '</i>' + r[1] + '</div>').join('');
@@ -6255,6 +6268,339 @@ function galScanFrame() {
   GAL.scanP.hidden = false;
 }
 try { window.GAL = GAL; window.galLevel = galLevel; window.galSel = galSel; window.galJump = galJump; window.solCard = solCard; } catch (e) {}
+
+// ================= УНИКАЛЬНЫЕ СЦЕНЫ ГАЛАКТИК: шейдерные частицы, HDR-свечение (bloom), свой фон/палитра/форма =================
+const SCN = { cache: {}, U: { value: 800 }, K: { value: 1 }, prof: null, T: 0 };
+const scRng = (seed) => { let s = (seed >>> 0) || 1; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); };
+const scHash = (k) => { let h = 7; for (const c of k) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return h >>> 0; };
+const scN3 = (() => { const H = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }; const sm = (t) => t * t * (3 - 2 * t);
+  const n = (x, y, z) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = sm(x - ix), fy = sm(y - iy), fz = sm(z - iz); const l = (a, b, t) => a + (b - a) * t;
+    return l(l(l(H(ix, iy, iz), H(ix + 1, iy, iz), fx), l(H(ix, iy + 1, iz), H(ix + 1, iy + 1, iz), fx), fy), l(l(H(ix, iy, iz + 1), H(ix + 1, iy, iz + 1), fx), l(H(ix, iy + 1, iz + 1), H(ix + 1, iy + 1, iz + 1), fx), fy), fz); };
+  return (x, y, z) => n(x, y, z) * 0.55 + n(x * 2.1, y * 2.1, z * 2.1) * 0.3 + n(x * 4.3, y * 4.3, z * 4.3) * 0.15; })();
+// ---------- шейдерные точки: звёзды (шипы свечения) и галактики (эллипсы/спирали), HDR-яркость ----------
+function scPoints(P, C, S, A, KD, opt) {
+  opt = opt || {}; const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(S, 1)); g.setAttribute('aAng', new THREE.BufferAttribute(A, 1)); g.setAttribute('aKind', new THREE.BufferAttribute(KD, 1));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uScale: SCN.U, uK: { value: (opt.k || 1) * 2.4 }, uMax: { value: opt.max || 90 }, uMin: { value: opt.min || 1.6 }, uFl: { value: opt.floor || 0 } },
+    vertexShader: 'attribute vec3 aCol; attribute float aSize,aAng,aKind; uniform float uScale,uMax,uMin,uFl; varying vec3 vC; varying float vA,vK,vF; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); float px=aSize*uScale/max(1.,-mv.z); vF=clamp(max(px/uMin,uFl),0.,1.); gl_PointSize=clamp(px,uMin,uMax); gl_Position=projectionMatrix*mv; vC=aCol; vA=aAng; vK=aKind; }',
+    fragmentShader: 'uniform float uK; varying vec3 vC; varying float vA,vK,vF; void main(){ vec2 u=gl_PointCoord-.5; float c=cos(vA),s=sin(vA); u=vec2(c*u.x+s*u.y,-s*u.x+c*u.y); float I;' +
+      'if(vK<.5){ float r=length(u); I=exp(-r*r*70.)*1.2+exp(-r*r*900.)*2.+ (exp(-abs(u.x)*60.)*exp(-abs(u.y)*6.)+exp(-abs(u.y)*60.)*exp(-abs(u.x)*6.))*.25; }' +
+      'else if(vK<1.5){ float e=length(vec2(u.x,u.y*2.2)); I=exp(-e*e*26.)*1.1+exp(-e*e*220.)*1.4; }' +
+      'else { float e=length(vec2(u.x,u.y*1.5)); float a=atan(u.y,u.x); float sp=.55+.45*cos(2.*a-e*22.); I=(exp(-e*e*30.)*sp*1.1+exp(-e*e*260.)*1.5); }' +
+      'I*=vF; if(I<.004) discard; gl_FragColor=vec4(vC*I*uK,1.); }' });
+  const o = new THREE.Points(g, m); o.frustumCulled = false; return o;
+}
+function scBuf(n) { return { P: new Float32Array(n * 3), C: new Float32Array(n * 3), S: new Float32Array(n), A: new Float32Array(n), K: new Float32Array(n), i: 0 }; }
+function scPut(B, x, y, z, c, s, a, k) { const i = B.i++; B.P[i * 3] = x; B.P[i * 3 + 1] = y; B.P[i * 3 + 2] = z; B.C[i * 3] = c[0]; B.C[i * 3 + 1] = c[1]; B.C[i * 3 + 2] = c[2]; B.S[i] = s; B.A[i] = a || 0; B.K[i] = k || 0; }
+const scMix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const scMul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+function scDust(P, size, col, op) {   // тёмная пыль (обычное смешивание — затемняет звёзды позади)
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  const o = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: true, map: spPuffTex(), color: col, transparent: true, opacity: op, depthWrite: false })); o.frustumCulled = false; o.renderOrder = 3; return o;
+}
+function scHaze(g, B, size, op, st) { st = st || 0; const hn = Math.min(B.i - st, 3600), P = B.P.slice(st * 3, (st + hn) * 3), C = new Float32Array(hn * 3); for (let i = 0; i < hn * 3; i++) C[i] = B.C[st * 3 + i] * 0.13; g.add(scPuffs(P, C, size, op)); }
+function scGlow(col, size, op) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: SP3.sun.material.map, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: op == null ? 1 : op })); s.scale.setScalar(size); return s; }
+function scPuffs(P, C, size, op) {   // мягкие светящиеся облака (туманности)
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  const o = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: true, vertexColors: true, map: spPuffTex(), transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); o.frustumCulled = false; return o;
+}
+// ---------- генераторы форм ----------
+function scSpiral(p, rnd) {
+  const L = SPC.lite ? 0.4 : 1, n = Math.round(p.n * L), B = scBuf(n + Math.round((p.bulgeN || 0) * L) + 400), R = p.R, g = new THREE.Group(), gs = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.15;
+  for (let i = 0; i < n; i++) {
+    const inArm = rnd() < p.armFrac, r = R * Math.pow(rnd(), p.rPow || 0.7), arm = (i % p.arms), t = r / R;
+    const a = arm * 6.2832 / p.arms + (p.wind) * Math.log(1 + t * (p.logK || 5)) / Math.log(1 + (p.logK || 5)) * 3 + (inArm ? gs() * p.scatter * (1.15 - 0.5 * t) : rnd() * 6.2832);
+    const y = gs() * R * p.thick * (1.15 - t), blue = inArm ? Math.min(1, 0.35 + p.blue * (0.4 + t)) : 0.1;
+    let c = scMix(p.old, p.young, blue * (0.6 + rnd() * 0.4)); const pink = inArm && rnd() < p.pink; if (pink) c = p.hii;
+    scPut(B, Math.cos(a) * r, y, Math.sin(a) * r, scMul(c, 0.5 + rnd() * 0.9), (pink ? 90 : 18 + rnd() * rnd() * 110) * (p.sz || 1), rnd() * 6, 0);
+  }
+  for (let i = 0; i < Math.round((p.bulgeN || 0) * L); i++) { const r = Math.pow(rnd(), 1.6) * R * p.bulgeR, th = rnd() * 6.2832, ph = Math.acos(2 * rnd() - 1); scPut(B, r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * (p.bulgeFlat || 0.7), r * Math.sin(ph) * Math.sin(th), scMul(p.bulge, 0.45 + rnd() * 0.7), 20 + rnd() * 70, rnd() * 6, 0); }
+  if (p.ring) for (let i = 0; i < 400; i++) { const a = rnd() * 6.2832, r = R * p.ring.r * (1 + gs() * 0.05); scPut(B, Math.cos(a) * r, gs() * R * 0.01, Math.sin(a) * r, scMul(p.ring.c, 0.8 + rnd()), 40 + rnd() * 80, 0, 0); }
+  const pts = scPoints(B.P, B.C, B.S, B.A, B.K, { k: p.k || 1.1 }); g.add(pts); scHaze(g, B, R * 0.1, 0.4);
+  if (p.dust) { const nd = Math.round(p.dust * L), D = new Float32Array(nd * 3); for (let i = 0; i < nd; i++) { const t = 0.12 + 0.85 * rnd(), r = R * t, arm = i % p.arms, a = arm * 6.2832 / p.arms + p.wind * Math.log(1 + t * (p.logK || 5)) / Math.log(1 + (p.logK || 5)) * 3 - p.dustOff + gs() * p.scatter * 0.3; D[i * 3] = Math.cos(a) * r; D[i * 3 + 1] = gs() * R * 0.006; D[i * 3 + 2] = Math.sin(a) * r; } g.add(scDust(D, R * 0.05, p.dustCol || 0x1a0d08, p.dustOp || 0.3)); }
+  g.add(scGlow(new THREE.Color(...p.core), R * (p.glowR || 0.5), p.glow == null ? 0.8 : p.glow));
+  return g;
+}
+function scSombrero(p, rnd) {
+  const L = SPC.lite ? 0.4 : 1, R = p.R, g = new THREE.Group(), gs = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.15, B = scBuf(Math.round(26000 * L) + 2800 * 1);
+  for (let i = 0; i < 12000 * L; i++) { const r = R * 0.5 * Math.pow(rnd(), 1.5), th = rnd() * 6.2832, ph = Math.acos(2 * rnd() - 1); scPut(B, r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.8, r * Math.sin(ph) * Math.sin(th), scMul(scMix([1, 0.78, 0.5], [1, 0.9, 0.7], rnd()), 0.4 + rnd() * 0.7), 20 + rnd() * 70, rnd() * 6, 0); }
+  for (let i = 0; i < 9000 * L; i++) { const r = -Math.log(1 - rnd() * 0.97) * R * 0.32, a = rnd() * 6.2832; if (r > R) continue; scPut(B, Math.cos(a) * r, gs() * R * 0.012, Math.sin(a) * r, scMul(scMix([1, 0.85, 0.6], [0.9, 0.82, 0.78], rnd()), 0.35 + rnd() * 0.7), 16 + rnd() * 60, rnd() * 6, 0); }
+  for (let i = 0; i < 4000 * L; i++) { const r = R * 1.1 * Math.pow(rnd(), 0.8), th = rnd() * 6.2832, ph = Math.acos(2 * rnd() - 1); scPut(B, r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.9, r * Math.sin(ph) * Math.sin(th), [0.5, 0.42, 0.3], 14 + rnd() * 40, 0, 0); }
+  for (let i = 0; i < 2600 * L; i++) { const a = rnd() * 6.2832, r = R * 0.6 * (1 + gs() * 0.03); scPut(B, Math.cos(a) * r, gs() * R * 0.007, Math.sin(a) * r, scMul([1, 0.92, 0.78], 0.8 + rnd() * 0.9), 30 + rnd() * 70, 0, 0); }
+  g.add(scPoints(B.P, B.C, B.S, B.A, B.K, { k: 1.0 })); scHaze(g, B, R * 0.1, 0.45, Math.round(12000 * L));
+  const nd = 2400 * L, D = new Float32Array(nd * 3); for (let i = 0; i < nd; i++) { const a = rnd() * 6.2832, r = R * 0.6 * (1 + gs() * 0.05); D[i * 3] = Math.cos(a) * r; D[i * 3 + 1] = gs() * R * 0.006 - R * 0.004; D[i * 3 + 2] = Math.sin(a) * r; } g.add(scDust(D, R * 0.07, 0x140a06, 0.45));
+  g.add(scGlow(new THREE.Color(1, 0.85, 0.6), R * 0.55, 0.35)); return g;
+}
+function scCluster(p, rnd) {
+  const L = SPC.lite ? 0.4 : 1, n = Math.round(p.n * L), B = scBuf(n + 60), R = p.R, g = new THREE.Group(), gs = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.15;
+  const subs = []; for (let i = 0; i < 6; i++) subs.push([gs() * R * 0.45, gs() * R * 0.3, gs() * R * 0.45, 0.4 + rnd() * 0.6]);
+  for (let i = 0; i < n; i++) {
+    let x, y, z; if (rnd() < 0.55) { const r = R * 0.8 * Math.pow(rnd(), 1.7), th = rnd() * 6.2832, ph = Math.acos(2 * rnd() - 1); x = r * Math.sin(ph) * Math.cos(th); y = r * Math.cos(ph) * 0.8; z = r * Math.sin(ph) * Math.sin(th); } else { const s = subs[i % 6], q = R * 0.22 * s[3]; x = s[0] + gs() * q; y = s[1] + gs() * q; z = s[2] + gs() * q; }
+    const sp = rnd() < 0.38, c = sp ? scMix([0.75, 0.85, 1], [1, 0.9, 0.85], rnd()) : scMix([1, 0.75, 0.45], [1, 0.9, 0.7], rnd()), big = rnd() < 0.04; scPut(B, x, y, z, scMul(c, 0.6 + rnd() * 0.8), (big ? 260 : 60) + rnd() * 160, rnd() * 3.14, sp ? 2 : 1);
+  }
+  g.add(scPoints(B.P, B.C, B.S, B.A, B.K, { k: 1.0, max: 140, min: 3.2, floor: 0.55 }));
+  // гигантская эллиптическая M87 с джетом
+  g.add(scGlow(new THREE.Color(1, 0.82, 0.55), R * 0.35, 0.95)); g.add(scGlow(new THREE.Color(0.5, 0.65, 1), R * 1.4, 0.12));
+  const J = scBuf(500), ax = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); for (let i = 0; i < 500; i++) { const t = Math.pow(rnd(), 1.4) * R * 0.5; scPut(J, ax.x * t + gs() * 25, ax.y * t + gs() * 25, ax.z * t + gs() * 25, [0.45, 0.65, 1], 28 + rnd() * 40, 0, 0); } g.add(scPoints(J.P, J.C, J.S, J.A, J.K, { k: 1.4 }));
+  return g;
+}
+function scWeb(p, rnd) {
+  const L = SPC.lite ? 0.4 : 1, R = p.R, nodes = [], g = new THREE.Group(), gs = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.15;
+  for (let i = 0; i < 46; i++) nodes.push(new THREE.Vector3((rnd() - 0.5) * 2 * R, (rnd() - 0.5) * 2 * R * 0.8, (rnd() - 0.5) * 2 * R));
+  const B = scBuf(Math.round(30000 * L)); const col = (d) => scMix([1, 0.95, 0.85], [1, 0.45, 0.18], Math.min(1, d / (R * 1.1)));
+  const pt = (v, s, k) => { const d = v.length(); scPut(B, v.x, v.y, v.z, scMul(col(d), 0.5 + rnd() * 0.9), s * (0.6 + rnd()), rnd() * 3.14, k); };
+  nodes.forEach((a, i) => { for (let j = 0; j < 2; j++) { let best = null, bd = 1e12; nodes.forEach((b, k) => { if (k === i) return; const d = a.distanceToSquared(b) * (1 + 0.7 * ((k * 7 + j * 3) % 5) / 5); if (d < bd && !(j && b === best)) { bd = d; best = b; } }); const m = Math.round(420 * L); for (let s = 0; s < m && B.i < B.P.length / 3 - 8; s++) { const t = rnd(), v = a.clone().lerp(best, t); v.x += gs() * R * 0.03; v.y += gs() * R * 0.03; v.z += gs() * R * 0.03; pt(v, 70, rnd() < 0.35 ? 2 : 1); } }
+    for (let s = 0; s < 180 * L && B.i < B.P.length / 3 - 8; s++) { const v = a.clone(); const q = R * 0.07; v.x += gs() * q; v.y += gs() * q; v.z += gs() * q; pt(v, 110, rnd() < 0.5 ? 2 : 1); } });
+  g.add(scPoints(B.P, B.C, B.S, B.A, B.K, { k: 1.0, max: 70, min: 2.8, floor: 0.5 })); return g;
+}
+function scNebula(p, rnd) {
+  const L = SPC.lite ? 0.45 : 1, R = p.R, g = new THREE.Group(), n = Math.round(5200 * L), P = new Float32Array(n * 3), C = new Float32Array(n * 3), Dk = [], sd = rnd() * 50; let k = 0;
+  for (let tries = 0; tries < n * 40 && k < n; tries++) { const x = (rnd() * 2 - 1), y = (rnd() * 2 - 1) * 0.8, z = (rnd() * 2 - 1); if (x * x + y * y + z * z > 1) continue; const d = scN3(x * 2.4 + sd, y * 2.4, z * 2.4 + sd); if (d < p.cut + rnd() * 0.18) continue;
+    const pp = [x * R, y * R, z * R]; const t = Math.min(1, (d - p.cut) * 3.2), c = scMix(p.c1, p.c2, scN3(x * 1.5, y * 1.5 + 9, z * 1.5)); P[k * 3] = pp[0]; P[k * 3 + 1] = pp[1]; P[k * 3 + 2] = pp[2]; const s = (0.08 + t * 0.35) * p.bright; C[k * 3] = c[0] * s; C[k * 3 + 1] = c[1] * s; C[k * 3 + 2] = c[2] * s; k++; if (p.dust && d > p.cut + 0.18 && rnd() < 0.2) Dk.push(pp[0], pp[1], pp[2]); }
+  g.add(scPuffs(P.subarray(0, k * 3), C.subarray(0, k * 3), R * p.puff, 0.8)); if (Dk.length) g.add(scDust(new Float32Array(Dk), R * 0.12, 0x0a0608, 0.35));
+  const B = scBuf(900 * 1 + 60), gs = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.15;
+  for (let i = 0; i < 900 * L; i++) { const q = p.starSpread * R; scPut(B, gs() * q, gs() * q * 0.8, gs() * q, scMul(scMix([0.7, 0.8, 1], [1, 0.9, 0.8], rnd()), 0.6 + rnd()), 30 + rnd() * rnd() * 160, 0, 0); }
+  for (let i = 0; i < 18; i++) { const q = R * 0.06; scPut(B, gs() * q, gs() * q, gs() * q, [0.7, 0.85, 1.4], 260 + rnd() * 160, 0, 0); }
+  g.add(scPoints(B.P, B.C, B.S, B.A, B.K, { k: 1.3 })); return g;
+}
+function scCrab(p, rnd) {
+  const g = new THREE.Group(), R = p.R, B = scBuf(9000), gs = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.15, L = SPC.lite ? 0.45 : 1;
+  for (let f = 0; f < 150; f++) { const a = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), b = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), rr = R * (0.55 + rnd() * 0.45), cc = rnd() < 0.7 ? [1, 0.45, 0.2] : [0.4, 0.8, 1]; for (let s = 0; s < 60 * L; s++) { const v = a.clone().lerp(b, s / 60).normalize().multiplyScalar(rr * (1 + gs() * 0.03)); v.y *= 0.75; scPut(B, v.x, v.y, v.z, scMul(cc, 0.5 + rnd() * 0.7), 20 + rnd() * 50, 0, 0); } }
+  g.add(scPoints(B.P, B.C, B.S, B.A, B.K, { k: 1.2 })); g.add(scGlow(new THREE.Color(0.35, 0.55, 1), R * 1.3, 0.35));
+  const pu = scGlow(new THREE.Color(0.7, 0.85, 1), R * 0.12, 1); g.add(pu); g.userData.anim = (t) => { pu.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(t * 9)); }; return g;
+}
+function scStarSys(p, rnd) {
+  const g = new THREE.Group(), R = p.R; const mk = (rad, col, big) => { const m = new THREE.Mesh(new THREE.SphereGeometry(rad, 48, 32), new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(...col) }, uT: { value: 0 } }, vertexShader: 'varying vec3 vN,vP; void main(){ vN=normalize(normalMatrix*normal); vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform vec3 uC; uniform float uT; varying vec3 vN,vP; float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);} float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);} void main(){ float q=n(normalize(vP)*7.+uT*.05)*.55+n(normalize(vP)*18.-uT*.08)*.45; float lim=pow(max(vN.z,0.),.6); vec3 c=uC*(.55+.9*q)*(.45+.75*lim); gl_FragColor=vec4(c*1.5,1.); }' })); m.userData.u = m.material.uniforms; g.add(m); g.add(scGlow(new THREE.Color(...col), rad * (big ? 7 : 5), 0.85)); g.add(scGlow(new THREE.Color(...col), rad * 18, 0.22)); return m; };
+  const mains = []; (p.stars || []).forEach((s) => { const m = mk(s.r, s.c, s.big); m.position.set(...s.at); m.userData.glow = 0; mains.push(m); const gl = g.children.slice(-2); gl.forEach((x) => x.position.set(...s.at)); });
+  (p.planets || []).forEach((pl, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(pl.r, 24, 16), new THREE.MeshLambertMaterial({ color: pl.c })); m.userData = { a: rnd() * 6.28, d: pl.d, sp: pl.sp }; g.add(m); mains.push(m);
+    const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 96 }, (_, k) => new THREE.Vector3(Math.cos(k / 96 * 6.2832) * pl.d, 0, Math.sin(k / 96 * 6.2832) * pl.d))), new THREE.LineBasicMaterial({ color: 0x4d6a9a, transparent: true, opacity: 0.4 })); g.add(ring); });
+  g.add(new THREE.AmbientLight(0x667799, 0.6));
+  g.userData.anim = (t) => { mains.forEach((m) => { if (m.userData.u) m.userData.u.uT.value = t; else if (m.userData.d) { const a = m.userData.a + t * m.userData.sp; m.position.set(Math.cos(a) * m.userData.d, 0, Math.sin(a) * m.userData.d); } }); };
+  const B = scBuf(1600), gs = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.15; for (let i = 0; i < 1500; i++) { const q = R * 3; scPut(B, gs() * q, gs() * q, gs() * q, scMul(scMix([0.7, 0.8, 1], [1, 0.85, 0.7], rnd()), 0.5 + rnd()), 30 + rnd() * rnd() * 140, 0, 0); } g.add(scPoints(B.P, B.C, B.S, B.A, B.K, { k: 1.2 })); return g;
+}
+function scBlackHoleScene(p, rnd) {   // единственная чёрная дыра: Стрелец A* и плотное ядро галактики
+  const g = new THREE.Group(), B = scBuf(5000), gs = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.15, L = SPC.lite ? 0.45 : 1;
+  for (let i = 0; i < 4200 * L; i++) { const r = p.R * Math.pow(rnd(), 1.9), th = rnd() * 6.2832, ph = Math.acos(2 * rnd() - 1); scPut(B, r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.8, r * Math.sin(ph) * Math.sin(th), scMul(scMix([1, 0.6, 0.3], [1, 0.9, 0.7], rnd()), 0.5 + rnd() * 0.9), 18 + rnd() * 60, 0, 0); }
+  g.add(scPoints(B.P, B.C, B.S, B.A, B.K, { k: 1.3 })); g.add(scGlow(new THREE.Color(1, 0.55, 0.25), p.R * 0.9, 0.35)); return g;
+}
+// ---------- профили: у каждой точки входа свой фон, палитра, форма, масштаб ----------
+const SCN_P = {
+  andr: { kind: 'spiral', R: 24000, tilt: 0.2, near: 1.8, sky: { c1: [0.12, 0.08, 0.3], c2: [0.35, 0.12, 0.28], d: 0.5, sc: 2.2, st: 0.28, tint: [0.8, 0.8, 1] }, star: [0.8, 0.82, 1], gen: (p, r) => scSpiral({ R: p.R, n: 52000, arms: 2, wind: 2.1, armFrac: 0.62, scatter: 0.5, thick: 0.012, rPow: 0.62, blue: 0.5, old: [1, 0.72, 0.45], young: [0.65, 0.78, 1], hii: [1, 0.5, 0.7], pink: 0.015, bulgeN: 14000, bulgeR: 0.2, bulge: [1, 0.78, 0.5], bulgeFlat: 0.8, ring: { r: 0.55, c: [0.6, 0.78, 1] }, dust: 5000, dustOff: 0.14, dustOp: 0.16, core: [1, 0.8, 0.55], glowR: 0.45, sz: 1.1, k: 1.0 }, r) },
+  somb: { kind: 'somb', R: 12000, tilt: 0.1, near: 2.3, sky: { c1: [0.05, 0.035, 0.03], c2: [0.1, 0.07, 0.05], d: 0.22, sc: 1.4, st: 0.18, tint: [1, 0.9, 0.8] }, star: [1, 0.88, 0.7], gen: (p, r) => scSombrero(p, r) },
+  m51: { kind: 'spiral', R: 14000, tilt: 1.1, near: 1.9, sky: { c1: [0.02, 0.16, 0.3], c2: [0.3, 0.07, 0.24], d: 0.62, sc: 3.0, st: 0.35, tint: [0.75, 0.9, 1.1] }, star: [0.7, 0.85, 1.1], companion: true, gen: (p, r) => scSpiral({ R: p.R, n: 54000, arms: 2, wind: 4.6, armFrac: 0.8, scatter: 0.3, thick: 0.01, rPow: 0.8, blue: 1, old: [1, 0.78, 0.5], young: [0.5, 0.72, 1.2], hii: [1.2, 0.35, 0.6], pink: 0.07, bulgeN: 7000, bulgeR: 0.13, bulge: [1, 0.82, 0.55], dust: 7500, dustOff: 0.17, dustOp: 0.3, dustCol: 0x140a14, core: [1, 0.85, 0.65], glowR: 0.3, sz: 1.2, k: 1.15 }, r) },
+  virgo: { kind: 'cluster', R: 30000, tilt: 0.3, near: 1.6, sky: { c1: [0.02, 0.02, 0.05], c2: [0.06, 0.04, 0.1], d: 0.2, sc: 1.2, st: 0.25, tint: [0.9, 0.9, 1] }, star: [0.9, 0.9, 1], gen: (p, r) => scCluster({ R: p.R, n: 4200 }, r) },
+  mw: { kind: 'spiral', R: 14000, tilt: 0.7, near: 1.7, bh: 'center', sky: { c1: [0.05, 0.08, 0.2], c2: [0.2, 0.1, 0.12], d: 0.4, sc: 2.0, st: 1.0, tint: [1, 1, 1], band: true }, star: [1, 1, 1], gen: (p, r) => scSpiral({ R: p.R, n: 46000, arms: 4, wind: 3.4, armFrac: 0.7, scatter: 0.4, thick: 0.014, rPow: 0.7, blue: 0.6, old: [1, 0.8, 0.55], young: [0.7, 0.8, 1], hii: [1, 0.45, 0.65], pink: 0.04, bulgeN: 9000, bulgeR: 0.16, bulge: [1, 0.82, 0.55], bulgeFlat: 0.55, dust: 3500, dustOff: 0.12, dustOp: 0.16, core: [1, 0.85, 0.6], glowR: 0.5, sz: 1.0, k: 1.05 }, r) },
+  edge: { kind: 'web', R: 60000, inside: true, pOp: 0.3, near: 0, sky: { c1: [0.7, 0.2, 0.05], c2: [0.18, 0.03, 0.12], d: 0.42, sc: 5.0, st: 0.0, tint: [0.2, 0.1, 0.1], cmb: true }, star: [1, 0.8, 0.6], gen: (p, r) => scWeb(p, r) },
+  lmc: { kind: 'spiral', R: 6000, tilt: 0.5, near: 2.2, sky: { c1: [0.04, 0.1, 0.18], c2: [0.25, 0.06, 0.14], d: 0.45, sc: 2.5, st: 0.6, tint: [0.9, 1, 1.1] }, star: [0.8, 0.9, 1.1], gen: (p, r) => scSpiral({ R: p.R, n: 24000, arms: 2, wind: 1.1, armFrac: 0.45, scatter: 0.9, thick: 0.05, rPow: 0.9, blue: 0.7, old: [1, 0.85, 0.65], young: [0.6, 0.78, 1.1], hii: [1.2, 0.4, 0.55], pink: 0.12, bulgeN: 3000, bulgeR: 0.2, bulge: [1, 0.85, 0.65], dust: 800, dustOff: 0.1, dustOp: 0.18, core: [1, 0.85, 0.7], glowR: 0.4, sz: 1.3, k: 1.1 }, r) },
+  tri: { kind: 'spiral', R: 9000, tilt: 1.0, near: 2.0, sky: { c1: [0.03, 0.12, 0.14], c2: [0.14, 0.12, 0.28], d: 0.45, sc: 3.2, st: 0.6, tint: [0.85, 1, 1.05] }, star: [0.75, 0.9, 1], gen: (p, r) => scSpiral({ R: p.R, n: 30000, arms: 3, wind: 2.4, armFrac: 0.55, scatter: 0.5, thick: 0.02, rPow: 0.8, blue: 0.9, old: [1, 0.85, 0.7], young: [0.55, 0.8, 1.15], hii: [1.1, 0.4, 0.7], pink: 0.1, bulgeN: 1500, bulgeR: 0.1, bulge: [1, 0.85, 0.65], dust: 1500, dustOff: 0.12, dustOp: 0.2, core: [1, 0.88, 0.7], glowR: 0.25, sz: 1.2, k: 1.1 }, r) },
+  coma: { kind: 'cluster', R: 40000, near: 1.5, sky: { c1: [0.03, 0.02, 0.04], c2: [0.08, 0.04, 0.05], d: 0.25, sc: 1.6, st: 0.2, tint: [1, 0.9, 0.85] }, star: [1, 0.85, 0.7], gen: (p, r) => scCluster({ R: p.R, n: 5200 }, r) },
+  orion: { kind: 'neb', R: 9000, near: 1.3, sky: { c1: [0.25, 0.05, 0.15], c2: [0.05, 0.2, 0.28], d: 0.7, sc: 3.0, st: 0.5, tint: [1, 0.9, 1] }, star: [0.8, 0.85, 1.2], gen: (p, r) => scNebula({ R: p.R, c1: [1.2, 0.25, 0.35], c2: [0.15, 0.7, 0.85], cut: 0.46, bright: 1.1, puff: 0.22, dust: true, starSpread: 0.5 }, r) },
+  crab: { kind: 'crab', R: 5000, near: 1.6, sky: { c1: [0.02, 0.06, 0.18], c2: [0.15, 0.06, 0.02], d: 0.5, sc: 3, st: 0.5, tint: [0.9, 0.95, 1.2] }, star: [0.8, 0.9, 1.2], gen: (p, r) => scCrab(p, r) },
+  pleiades: { kind: 'neb', R: 5000, near: 1.4, sky: { c1: [0.02, 0.05, 0.16], c2: [0.06, 0.12, 0.3], d: 0.55, sc: 4, st: 0.5, tint: [0.8, 0.9, 1.2] }, star: [0.7, 0.85, 1.3], gen: (p, r) => scNebula({ R: p.R, c1: [0.3, 0.5, 1.2], c2: [0.5, 0.7, 1.3], cut: 0.58, bright: 0.7, puff: 0.2, dust: false, starSpread: 0.45 }, r) },
+  sgra: { kind: 'bh', R: 8000, bh: 'center', near: 2.6, sky: { c1: [0.12, 0.05, 0.02], c2: [0.18, 0.1, 0.06], d: 0.5, sc: 2, st: 0.7, tint: [1, 0.85, 0.7] }, star: [1, 0.75, 0.5], gen: (p, r) => scBlackHoleScene(p, r) },
+  betel: { kind: 'star', R: 20000, near: 1.2, sky: { c1: [0.1, 0.03, 0.03], c2: [0.1, 0.06, 0.1], d: 0.3, sc: 2, st: 0.6, tint: [1, 0.9, 0.85] }, star: [1, 0.8, 0.65], stars: [{ r: 5200, c: [1.2, 0.35, 0.12], at: [0, 0, 0], big: true }], gen: null },
+  sirius: { kind: 'star', R: 6000, near: 1.2, sky: { c1: [0.02, 0.04, 0.12], c2: [0.04, 0.08, 0.2], d: 0.3, sc: 2, st: 0.6, tint: [0.85, 0.92, 1.2] }, star: [0.8, 0.9, 1.2], stars: [{ r: 900, c: [0.85, 0.92, 1.5], at: [0, 0, 0] }, { r: 45, c: [1.2, 1.2, 1.4], at: [2600, 200, 300] }], gen: null },
+  acen: { kind: 'star', R: 5000, near: 1.2, sky: { c1: [0.05, 0.04, 0.1], c2: [0.1, 0.07, 0.07], d: 0.25, sc: 2, st: 0.7, tint: [1, 0.95, 1] }, star: [1, 0.9, 0.75], stars: [{ r: 760, c: [1.3, 1.0, 0.55], at: [0, 0, 0] }, { r: 580, c: [1.35, 0.7, 0.35], at: [1500, 100, -400] }, { r: 120, c: [1.1, 0.3, 0.15], at: [9000, 600, 1200] }], gen: null },
+  trappist: { kind: 'star', R: 3000, near: 1.2, sky: { c1: [0.08, 0.02, 0.05], c2: [0.05, 0.05, 0.1], d: 0.2, sc: 2, st: 0.7, tint: [1, 0.85, 0.85] }, star: [1, 0.7, 0.55], stars: [{ r: 140, c: [1.2, 0.22, 0.1], at: [0, 0, 0] }], planets: [0x9a8f84, 0x8c7f6b, 0x6a8fb0, 0x7da46a, 0x9a7a5a, 0x7a8798, 0xaab3c2].map((c, i) => ({ r: 11 + (i % 3) * 3, c, d: 380 + i * 190, sp: 0.5 / (1 + i * 0.6) })), gen: null },
+  sun: { kind: 'star', R: 6000, near: 1.2, sky: { c1: [0.04, 0.05, 0.12], c2: [0.1, 0.07, 0.06], d: 0.25, sc: 2, st: 1.0, tint: [1, 1, 1] }, star: [1, 1, 1], stars: [{ r: 700, c: [1.3, 1.1, 0.7], at: [0, 0, 0] }], gen: null },
+};
+// ---------- фон: шейдерная туманность вместо одной общей текстуры ----------
+function scSky(pr) {
+  const s = pr.sky;
+  if (pr._sky) return pr._sky;
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uS: { value: SP3.tex.stars }, uC1: { value: new THREE.Vector3(...s.c1) }, uC2: { value: new THREE.Vector3(...s.c2) }, uD: { value: s.d }, uSc: { value: s.sc }, uSt: { value: s.st }, uT: { value: new THREE.Vector3(...s.tint) }, uBand: { value: s.band ? 1 : 0 }, uCmb: { value: s.cmb ? 1 : 0 }, uSeed: { value: (scHash(pr.key || 'x') % 100) / 10 } },
+    vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform sampler2D uS; uniform vec3 uC1,uC2,uT; uniform float uD,uSc,uSt,uBand,uCmb,uSeed; varying vec3 vD; const float PI=3.14159265; float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);} float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);} float fb(vec3 p){return n(p)*.5+n(p*2.1)*.27+n(p*4.4)*.15+n(p*9.)*.08;}' +
+      'void main(){ vec3 d=normalize(vD); vec2 uv=vec2(fract(atan(d.z,-d.x)/(2.*PI)),1.-acos(clamp(d.y,-1.,1.))/PI); vec3 st=texture2D(uS,uv).rgb*uT*uSt;' +
+      'float a=fb(d*uSc+uSeed), b=fb(d*uSc*1.7+uSeed*2.+7.); float neb=smoothstep(.42,.85,a); vec3 c=mix(uC1,uC2,b)*neb*uD*(.5+b);' +
+      'if(uBand>.5){ float lat=abs(dot(d,normalize(vec3(.2,.9,.3)))); float band=exp(-lat*lat*14.); c+=vec3(.5,.45,.4)*band*(.25+fb(d*5.)*.7)*.55; c*=1.-.55*band*smoothstep(.5,.8,fb(d*8.+3.)); }' +
+      'if(uCmb>.5){ float sp=smoothstep(.3,.72,fb(d*12.)); c=mix(uC1,uC2,sp)*(.12+.88*sp)*uD; st=vec3(0.); }' +
+      'gl_FragColor=vec4(c+st,1.); }' });
+  pr._sky = m; return m;
+}
+// ---------- HDR-свечение (bloom): сцена в полу-float текстуру, порог, размытие, тональная компрессия ----------
+const SCB = { on: false, fail: false };
+function scBloomInit(W, H) {
+  const R = renderer; if (!R.capabilities.isWebGL2) { SCB.fail = true; return; }
+  const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.HalfFloatType, depthBuffer: true };
+  SCB.a = new THREE.WebGLRenderTarget(W, H, o); const hw = Math.max(2, W >> 1), hh = Math.max(2, H >> 1), o2 = Object.assign({}, o, { depthBuffer: false }); SCB.b = new THREE.WebGLRenderTarget(hw, hh, o2); SCB.c = new THREE.WebGLRenderTarget(hw, hh, o2); SCB.w = W; SCB.h = H;
+  SCB.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); SCB.sc = new THREE.Scene(); SCB.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial()); SCB.sc.add(SCB.q);
+  const vs = 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }';
+  SCB.mT = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, th: { value: 0.85 } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t; uniform float th; varying vec2 vU; void main(){ vec3 c=texture2D(t,vU).rgb; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(th,th+.6,l),1.); }', depthTest: false });
+  SCB.mB = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2(1, 0) } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t; uniform vec2 d; varying vec2 vU; void main(){ vec3 c=texture2D(t,vU).rgb*.227; c+=(texture2D(t,vU+d*1.38).rgb+texture2D(t,vU-d*1.38).rgb)*.316; c+=(texture2D(t,vU+d*3.23).rgb+texture2D(t,vU-d*3.23).rgb)*.07; gl_FragColor=vec4(c,1.); }', depthTest: false });
+  SCB.mF = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, b: { value: null }, k: { value: 0.9 } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t,b; uniform float k; varying vec2 vU; void main(){ vec3 c=texture2D(t,vU).rgb+texture2D(b,vU).rgb*k; c=(1.-exp(-c*1.7))/(1.-exp(-1.7)); vec2 q=vU-.5; c*=1.-dot(q,q)*.55; gl_FragColor=vec4(c,1.); }', depthTest: false });
+}
+function scRender(R, scene, cam) {
+  const sz = R.getSize(new THREE.Vector2()), pr = Math.min(R.getPixelRatio(), 1.5), W = Math.max(8, Math.round(sz.x * pr)), H = Math.max(8, Math.round(sz.y * pr));
+  SCN.U.value = H / (2 * Math.tan(cam.fov * Math.PI / 360));
+  if (SPC.lite || SCB.fail || window.__bloomOff) { R.render(scene, cam); if (window.__probe) { const gl = R.getContext(), px = new Uint8Array(4); gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor(gl.drawingBufferHeight / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); window.__px = Array.from(px); } return; }
+  try {
+    if (!SCB.a || SCB.w !== W || SCB.h !== H) { if (SCB.a) { SCB.a.dispose(); SCB.b.dispose(); SCB.c.dispose(); } scBloomInit(W, H); if (SCB.fail) { R.render(scene, cam); return; } }
+    const old = R.getRenderTarget(), q = SCB.q, hw = SCB.b.width;
+    R.setRenderTarget(SCB.a); R.clear(); R.render(scene, cam);
+    q.material = SCB.mT; SCB.mT.uniforms.t.value = SCB.a.texture; R.setRenderTarget(SCB.b); R.render(SCB.sc, SCB.cam);
+    for (let i = 0; i < 2; i++) { q.material = SCB.mB; SCB.mB.uniforms.t.value = SCB.b.texture; SCB.mB.uniforms.d.value.set(1.6 / hw * (i + 1), 0); R.setRenderTarget(SCB.c); R.render(SCB.sc, SCB.cam); SCB.mB.uniforms.t.value = SCB.c.texture; SCB.mB.uniforms.d.value.set(0, 1.6 / SCB.b.height * (i + 1)); R.setRenderTarget(SCB.b); R.render(SCB.sc, SCB.cam); }
+    q.material = SCB.mF; SCB.mF.uniforms.t.value = SCB.a.texture; SCB.mF.uniforms.b.value = SCB.b.texture; R.setRenderTarget(old); R.render(SCB.sc, SCB.cam);
+  } catch (e) { SCB.fail = true; try { R.setRenderTarget(null); } catch (x) {} R.render(scene, cam); }
+}
+// ---------- применение профиля к глубокому космосу ----------
+function scProfile(k) { const p = SCN_P[k] || SCN_P.mw; p.key = SCN_P[k] ? k : 'mw'; return p; }
+function scApply(k) {
+  const D = SPD, pr = scProfile(k); if (D.prof === pr && D.cur) return pr; D.prof = pr;
+  if (D.gal && !D.cur) D.sc.remove(D.gal);
+  if (D.cur) { D.sc.remove(D.cur); D.cur = null; }
+  if (!pr._g) { const rnd = scRng(scHash(pr.key) + 7); pr._g = new THREE.Group(); const inner = new THREE.Group(); inner.rotation.x = pr.tilt || 0; pr._g.add(inner);
+    if (pr.kind === 'star') inner.add(scStarSys(pr, rnd)); else inner.add(pr.gen(pr, rnd));
+    if (pr.companion) { const c = scSpiral({ R: pr.R * 0.28, n: 9000, arms: 2, wind: 2, armFrac: 0.5, scatter: 0.6, thick: 0.05, blue: 0.2, old: [1, 0.8, 0.55], young: [0.9, 0.85, 0.9], hii: [1, 0.5, 0.6], pink: 0.01, bulgeN: 2500, bulgeR: 0.3, bulge: [1, 0.8, 0.55], core: [1, 0.8, 0.55], glowR: 0.5, k: 1 }, rnd); c.position.set(pr.R * 1.05, pr.R * 0.12, -pr.R * 0.35); inner.add(c); }
+    pr._anim = (t) => { inner.traverse((o) => { if (o.userData && o.userData.anim) o.userData.anim(t); }); }; }
+  D.cur = pr._g; D.sc.add(D.cur); D.gal = D.cur; D.sk.material = scSky(pr);
+  D.pts.material.color.setRGB(...pr.star); D.bh.forEach((b) => { b.visible = false; });
+  return pr;
+}
+try { window.scApply = scApply; window.SCN_P = SCN_P; window.scRender = scRender; window.SCB = SCB; window.SCN = SCN; } catch (e) {}
+
+// ================= БОРТОВОЙ ИИ: вопросы и команды голосом/текстом, реальные данные симулятора, радио-голос =================
+// Ключ DeepSeek лежит ТОЛЬКО на сервере (game/server/space-ai-server.js, переменная окружения). Здесь — только адрес прокси.
+const AI = { open: false, log: [], busy: false, rec: null, voices: [], prefs: { voice: '', style: 'pilot', speak: true }, actx: null, srvOk: null };
+try { Object.assign(AI.prefs, JSON.parse(localStorage.getItem('spai') || '{}')); } catch (e) {}
+const AI_URL = (window.SPAI_URL || '/api/space-ai'), AI_TTS = (window.SPAI_TTS || '/api/space-tts'), AI_VOICES = (window.SPAI_VOICES || '/api/space-voices');
+const AI_STYLES = { pilot: { n: 'Пилот — спокойный', rate: 0.94, pitch: 0.82 }, ground: { n: 'Оператор ЦУП', rate: 1.0, pitch: 0.7 }, eng: { n: 'Бортинженер — низкий', rate: 0.9, pitch: 0.6 } };
+const AI_MALE = /pavel|павел|yuri|юрий|dmitri|dmitry|дмитр|maxim|максим|nikolay|николай|ivan|иван|sergey|сергей|aleks|алекс|denis|денис|ruslan|руслан|male|муж/i, AI_FEM = /irina|ирина|svetlana|светлан|milena|милена|katya|катя|tatyana|татьян|anna|анна|alena|алён|elena|елена|female|жен|google/i;
+function aiCtx() {   // только реальные значения из симулятора
+  const c = { time_utc: new Date().toISOString(), state: SPC.st, phase: SPC.ph, seat: SPC.cab ? SPC.cab.seat : -1, you_control: typeof spCanCtl === 'function' ? !!spCanCtl() : true, launch_switches: { engine1: !!SPC.ign.b[0], engine2: !!SPC.ign.b[1], sequence: !!SPC.ign.b[2], launch: !!SPC.ign.b[3] }, throttle_percent: Math.round((SPC.thr || 0) * 100), view: SP3.view || null };
+  try {
+    if (SPC.ph === 'deep') { c.speed_game_units = Math.round(SPD.v || 0); c.note_speed = 'скорость в гиперпрыжке — игровая условность'; const k = SPD.prof && SPD.prof.key; c.deep_scene = k; const d = (typeof GAL_UN !== 'undefined' ? GAL_UN : []).concat(typeof GAL_MW !== 'undefined' ? GAL_MW : []).find((x) => x.k === k); if (d) c.destination = { name: d.n, type: d.t, data: d.i, facts: d.f }; }
+    else if (SP3.pos) { c.speed_km_s = +(+SP3.v || 0).toFixed(2); c.altitude_over_earth_km = Math.round(SP3.pos.length() - R_E); }
+    if (SOL.built && SOL.list && SP3.camPos) { let best = null, bd = 1e18; SOL.list.forEach((b) => { const d = b.pos.distanceTo(SP3.camPos) - b.R; if (d < bd) { bd = d; best = b; } }); if (best) c.nearest_body = { name: best.n, type: best.t, distance_km: Math.round(bd), radius_km: best.R, data: best.i, facts: best.f }; }
+  } catch (e) {}
+  return c;
+}
+const aiTxt = (s) => String(s).toLowerCase().replace(/ё/g, 'е');
+function aiFind(t) {   // поиск объекта по названию в реальных базах игры
+  const al = { 'андромед': 'andr', 'сомбреро': 'somb', 'водоворот': 'm51', 'дев': 'virgo', 'волос': 'coma', 'млечн': 'mw', 'магеллан': 'lmc', 'треугольн': 'tri', 'орион': 'orion', 'плеяд': 'pleiades', 'краб': 'crab', 'бетельгейз': 'betel', 'сириус': 'sirius', 'центавр': 'acen', 'trappist': 'trappist', 'траппист': 'trappist', 'стрелец': 'sgra', 'черн': 'sgra', 'вселенн': 'edge' };
+  for (const k in al) if (t.includes(k)) { const d = (typeof GAL_UN !== 'undefined' ? GAL_UN : []).concat(typeof GAL_MW !== 'undefined' ? GAL_MW : []).find((x) => x.k === al[k]); if (d) return { n: d.n, t: d.t, i: d.i, f: d.f }; }
+  const pl = { 'солнц': 'sun', 'меркур': 'mercury', 'венер': 'venus', 'земл': 'earth', 'луна': 'moon', 'лун': 'moon', 'марс': 'mars', 'юпитер': 'jupiter', 'сатурн': 'saturn', 'уран': 'uranus', 'нептун': 'neptune' };
+  for (const k in pl) if (t.includes(k) && typeof SOL_DATA !== 'undefined') { const d = SOL_DATA.find((x) => x.k === pl[k]); if (d) return { n: d.n, t: d.t, i: d.i, f: d.f }; }
+  return null;
+}
+const aiDesc = (o) => o.n + ' — ' + o.t + '. ' + o.i.slice(0, 3).map((r) => r[0] + ': ' + r[1]).join('; ') + '. ' + o.f[0];
+function aiStatus() {
+  const c = aiCtx(), sw = c.launch_switches, on = Object.keys(sw).filter((k) => sw[k]).length;
+  if (c.state === 'none' || !c.state) return 'Мы на Земле. Сядьте в кабину, чтобы начать подготовку к запуску.';
+  if (c.phase === 'cabin') return 'Кабина готова. Тумблеры запуска включены: ' + on + ' из 4' + (c.seat < 0 ? '. Займите кресло.' : '. Следующий — ' + ['двигатель 1', 'двигатель 2', 'старт', 'пуск'][Math.min(3, sw.engine1 ? sw.engine2 ? sw.sequence ? 3 : 2 : 1 : 0)] + '.');
+  if (c.phase === 'deep') return 'Гиперпрыжок. Сцена: ' + (c.destination ? c.destination.name : 'открытый космос') + '. Скорость — игровая условность.';
+  const n = c.nearest_body; let s = 'Орбитальный полёт. Скорость ' + (c.speed_km_s != null ? c.speed_km_s + ' км/с' : 'нет данных') + (c.altitude_over_earth_km != null && c.altitude_over_earth_km < 400000 ? ', высота над Землёй ' + c.altitude_over_earth_km.toLocaleString('ru-RU') + ' км' : '') + '.';
+  if (n) s += ' Ближайший объект — ' + n.name + ', до поверхности ' + n.distance_km.toLocaleString('ru-RU') + ' км.'; return s;
+}
+function aiLocal(raw) {   // быстрые команды без сервера
+  const t = aiTxt(raw);
+  const cmd = (a, rep) => ({ reply: rep, action: a });
+  if (/(втор|2|два)\S*\s*(двигат|мотор)|двигат\S*\s*(2|два|номер два)/.test(t)) return cmd('ign2', 'Запускаю двигатель 2.');
+  if (/(перв|1|один)\S*\s*(двигат|мотор)|двигат\S*\s*(1|один|номер один)/.test(t)) return cmd('ign1', 'Запускаю двигатель 1.');
+  if (/\bстарт\b|последовательн|включи систем/.test(t)) return cmd('seq', 'Включаю последовательность старта.');
+  if (/\bпуск\b|запуск ракет|взлет|поехали|погнали|запускай/.test(t) && !/двигат/.test(t)) return cmd('launch', 'Пуск!');
+  if (/откро\S+\s*карт|покажи карт|карта/.test(t)) return cmd('map', 'Открываю карту.');
+  if (/к планет|вернись|обратно/.test(t)) return cmd('back', 'Возвращаюсь к планетам.');
+  if (/домой|на землю/.test(t)) return cmd('home', 'Курс домой.');
+  if (/скорост\S* света|гиперпрыж|варп/.test(t)) return cmd('warp', 'Включаю скорость света. Ручка тяги вверх до упора.');
+  if (/сканер/.test(t)) return cmd('scan', 'Включаю сканер.');
+  if (/сесть|садись|в кресло/.test(t)) return cmd('sit', 'Занимаю кресло.');
+  if (/встать|вставай/.test(t)) return cmd('stand', 'Покидаю кресло.');
+  if (/где мы|статус|состояние|отчет|телеметр|доклад|как дела/.test(t)) return { reply: aiStatus() };
+  if (/что умеешь|помощь|команды/.test(t)) return { reply: 'Я могу запустить двигатели, старт и пуск, открыть карту, включить скорость света, сообщить скорость и рассказать о планетах и галактиках по данным симулятора.' };
+  if (/рядом|ближайш/.test(t)) { const n = aiCtx().nearest_body; return { reply: n ? 'Ближайший объект — ' + n.name + ' (' + n.type + '), до поверхности ' + n.distance_km.toLocaleString('ru-RU') + ' км.' : 'Данных о ближайших объектах пока нет.' }; }
+  if (/(расскажи|что такое|что за|о\s|об\s|про\s)/.test(t) || aiFind(t)) {
+    let o = aiFind(t);
+    if (!o && /(эт\S+ галактик|где мы|тут|здесь)/.test(t)) { const c = aiCtx(); o = c.destination ? { n: c.destination.name, t: c.destination.type, i: c.destination.data, f: c.destination.facts } : c.nearest_body ? { n: c.nearest_body.name, t: c.nearest_body.type, i: c.nearest_body.data || [], f: c.nearest_body.facts || [''] } : null; }
+    if (o) return { reply: aiDesc(o) };
+  }
+  return null;
+}
+function aiDo(a) {   // выполнение команд — только из белого списка и только с проверкой условий
+  const ph = SPC.ph;
+  if (a === 'ign1' || a === 'ign2' || a === 'seq' || a === 'launch') { if (ph !== 'cabin') return 'Тумблеры запуска доступны в кабине до старта.'; spLpDo({ ign1: 0, ign2: 1, seq: 2, launch: 3 }[a]); return null; }
+  if (a === 'map') { if (SOL.built) spPress('map'); return null; } if (a === 'back') { spPress('back'); return null; } if (a === 'home') { spPress('home'); return null; }
+  if (a === 'scan') { spPress('scan'); return null; } if (a === 'sit' || a === 'stand') { spPress(a); return null; }
+  if (a === 'warp') { if (ph !== 'cruise') return 'Скорость света включается только в космосе, на крейсерском режиме.'; SPC.thr = 1; return null; }
+  return 'Такой команды нет.';
+}
+// ---------- голос: Web Speech + радиоэффект; Piper через сервер (если он подключён) ----------
+function aiAudioCtx() { if (!AI.actx) { try { AI.actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AI.actx && AI.actx.state === 'suspended') AI.actx.resume(); return AI.actx; }
+function aiSquelch(len) { const a = aiAudioCtx(); if (!a) return; const n = Math.floor(a.sampleRate * (len || 0.07)), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.6) * 0.5;
+  const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.8; const g = a.createGain(); g.gain.value = 0.22; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); }
+function aiVoiceList() {
+  const L = []; (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^ru/i.test(v.lang)).forEach((v) => L.push({ id: 'web:' + v.name, label: v.name + (AI_MALE.test(v.name) ? ' · муж.' : AI_FEM.test(v.name) ? ' · жен.' : ''), v, male: AI_MALE.test(v.name) }));
+  L.sort((a, b) => (b.male ? 1 : 0) - (a.male ? 1 : 0)); return AI.voices.concat(L);
+}
+function aiSpeak(text) {
+  if (!AI.prefs.speak || !text) return; const st = AI_STYLES[AI.prefs.style] || AI_STYLES.pilot, sel = AI.prefs.voice || '';
+  try { speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+  if (sel.indexOf('piper:') === 0) { aiPiper(text, sel.slice(6), st); return; }
+  if (!window.speechSynthesis) return; const list = aiVoiceList().filter((x) => x.v), pick = list.find((x) => x.id === sel) || list.find((x) => x.male) || list[0];
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; if (pick) u.voice = pick.v; u.rate = st.rate; u.pitch = pick && pick.male ? st.pitch + 0.1 : st.pitch; u.volume = 1;
+  aiSquelch(0.06); u.onend = () => aiSquelch(0.09); speechSynthesis.speak(u);
+}
+function aiPiper(text, voice, st) {
+  const a = aiAudioCtx(); if (!a) return; fetch(AI_TTS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice }) }).then((r) => r.ok ? r.arrayBuffer() : Promise.reject()).then((buf) => a.decodeAudioData(buf)).then((ab) => {
+    const src = a.createBufferSource(); src.buffer = ab; src.playbackRate.value = st.rate > 0.95 ? 1 : 0.96; const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 360; const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3300;
+    const sh = a.createWaveShaper(), cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 1.8) * 0.9; } sh.curve = cv; const g = a.createGain(); g.gain.value = 1.0;
+    src.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(g); g.connect(a.destination);
+    const nb = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1); const ns = a.createBufferSource(); ns.buffer = nb; ns.loop = true; const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1500; const ng = a.createGain(); ng.gain.value = 0.012; ns.connect(nf); nf.connect(ng); ng.connect(a.destination);
+    aiSquelch(0.07); src.start(a.currentTime + 0.08); ns.start(a.currentTime + 0.05); src.onended = () => { try { ns.stop(); } catch (e) {} aiSquelch(0.1); };
+  }).catch(() => { AI.prefs.voice = ''; });
+}
+// ---------- ответ: локально → сервер DeepSeek ----------
+function aiAsk(q) {
+  q = (q || '').trim(); if (!q || AI.busy) return; aiAdd('me', q);
+  const loc = aiLocal(q);
+  if (loc) { aiAnswer(loc); return; }
+  AI.busy = true; aiAdd('ai', '…', true);
+  const hist = AI.log.filter((m) => !m.tmp).slice(-8).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.t }));
+  fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: hist, ctx: aiCtx() }) }).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((j) => { AI.srvOk = true; aiAnswer({ reply: j.reply || 'Нет ответа.', action: j.action }); })
+    .catch(() => { AI.srvOk = false; aiAnswer({ reply: 'Связь с бортовым интеллектом недоступна. Работают быстрые команды: двигатели, старт, пуск, карта, статус, рассказ о планетах и галактиках.' }); }).finally(() => { AI.busy = false; });
+}
+function aiAnswer(a) {
+  AI.log = AI.log.filter((m) => !m.tmp); let rep = a.reply || '';
+  if (a.action) { const err = aiDo(a.action); if (err) rep = err; }
+  aiAdd('ai', rep); aiSpeak(rep);
+}
+// ---------- интерфейс ----------
+function aiAdd(who, t, tmp) { AI.log.push({ who, t, tmp: !!tmp }); if (AI.log.length > 40) AI.log.shift(); aiRender(); }
+function aiRender() { const L = AI.el && AI.el.querySelector('#aiLog'); if (!L) return; L.innerHTML = AI.log.map((m) => '<div class="' + m.who + '">' + String(m.t).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) + '</div>').join(''); L.scrollTop = L.scrollHeight; }
+function aiMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { aiAdd('ai', 'Голосовой ввод не поддерживается этим браузером. Пишите текстом (в Chrome и Safari работает).'); return; }
+  if (AI.rec) { try { AI.rec.stop(); } catch (e) {} return; }
+  try { speechSynthesis.cancel(); } catch (e) {} const r = new SR(); r.lang = 'ru-RU'; r.interimResults = true; r.continuous = false; AI.rec = r; const inp = AI.el.querySelector('#aiIn'), mic = AI.el.querySelector('#aiMicB'); mic.classList.add('on'); aiSquelch(0.05);
+  r.onresult = (e) => { let s = '', fin = false; for (let i = e.resultIndex; i < e.results.length; i++) { s += e.results[i][0].transcript; if (e.results[i].isFinal) fin = true; } inp.value = s; if (fin) { inp.value = ''; aiAsk(s); } };
+  r.onerror = () => { mic.classList.remove('on'); AI.rec = null; }; r.onend = () => { mic.classList.remove('on'); AI.rec = null; }; try { r.start(); } catch (e) { AI.rec = null; mic.classList.remove('on'); }
+}
+function aiBuild() {
+  if (AI.el) return; const st = document.createElement('style');
+  st.textContent = 'body:not(.sp-on) #aiBtn,body:not(.sp-on) #aiBox{display:none!important}#aiBtn{position:fixed;left:max(14px,env(safe-area-inset-left,0px));top:46%;z-index:11;height:44px;padding:0 14px;border-radius:999px;border:0;font:700 14px system-ui;color:#cfe8ff;background:rgba(14,22,36,.72);backdrop-filter:blur(6px);box-shadow:0 0 0 1px #3e6a9a inset}#aiBox{position:fixed;left:8px;right:8px;bottom:8px;max-width:560px;margin:auto;z-index:12;background:rgba(10,16,28,.9);backdrop-filter:blur(8px);border:1px solid #2f5a86;border-radius:14px;color:#dbe9ff;font:14px/1.35 system-ui;padding:8px}#aiBox[hidden]{display:none}#aiLog{max-height:30vh;overflow:auto;padding:2px 2px 6px}#aiLog div{margin:3px 0;padding:6px 9px;border-radius:9px;max-width:92%}#aiLog .me{background:#1b3a5e;margin-left:auto}#aiLog .ai{background:#17202e;border-left:3px solid #6fc3ff}#aiBox .row{display:flex;gap:6px;align-items:center;margin-top:5px}#aiBox input[type=text]{flex:1;min-width:0;background:#0b111c;border:1px solid #2f5a86;border-radius:9px;color:#fff;padding:8px 10px;font-size:15px}#aiBox button{border:0;border-radius:9px;background:#24507c;color:#fff;font-weight:700;padding:8px 11px;font-size:14px}#aiBox button.on{background:#d13b4c}#aiBox select{background:#0b111c;color:#cfe3ff;border:1px solid #2f5a86;border-radius:8px;padding:5px;font-size:12px;max-width:46%}#aiBox .ch{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}#aiBox .ch button{background:#16283f;font-weight:500;font-size:12px;padding:5px 8px}';
+  document.head.appendChild(st);
+  const b = document.createElement('button'); b.id = 'aiBtn'; b.textContent = '🎙 Бортовой ИИ'; (document.getElementById('app') || document.body).appendChild(b);
+  const bx = document.createElement('div'); bx.id = 'aiBox'; bx.hidden = true; (document.getElementById('app') || document.body).appendChild(bx); AI.el = bx;
+  bx.innerHTML = '<div id="aiLog"></div><div class="ch"><button data-q="Где мы?">Где мы?</button><button data-q="Запусти первый двигатель">Двигатель 1</button><button data-q="Запусти второй двигатель">Двигатель 2</button><button data-q="Старт">Старт</button><button data-q="Пуск">Пуск</button><button data-q="Расскажи об этой галактике">О галактике</button><button data-q="Открой карту">Карта</button></div>' +
+    '<div class="row"><input id="aiIn" type="text" placeholder="Вопрос или команда…" autocomplete="off"><button id="aiMicB" title="Голосовой ввод (клавиша V)">🎤</button><button id="aiSend">➤</button></div>' +
+    '<div class="row"><select id="aiVoice"></select><select id="aiStyle"></select><button id="aiSp" title="Озвучка">🔊</button><button id="aiX">✕</button></div>';
+  const fillV = () => { const s = bx.querySelector('#aiVoice'), L = aiVoiceList(); s.innerHTML = L.length ? L.map((x) => '<option value="' + x.id + '"' + (x.id === AI.prefs.voice ? ' selected' : '') + '>' + x.label + '</option>').join('') : '<option value="">Голос по умолчанию</option>'; if (!AI.prefs.voice && L[0]) AI.prefs.voice = L[0].id; };
+  fillV(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = fillV;
+  fetch(AI_VOICES).then((r) => r.ok ? r.json() : []).then((arr) => { AI.voices = (arr || []).map((v) => ({ id: 'piper:' + v.id, label: 'Piper · ' + v.label })); fillV(); }).catch(() => {});
+  bx.querySelector('#aiStyle').innerHTML = Object.keys(AI_STYLES).map((k) => '<option value="' + k + '"' + (k === AI.prefs.style ? ' selected' : '') + '>' + AI_STYLES[k].n + '</option>').join('');
+  const save = () => { try { localStorage.setItem('spai', JSON.stringify(AI.prefs)); } catch (e) {} };
+  bx.querySelector('#aiVoice').onchange = (e) => { AI.prefs.voice = e.target.value; save(); aiSpeak('Бортовой компьютер на связи. Проверка голоса.'); };
+  bx.querySelector('#aiStyle').onchange = (e) => { AI.prefs.style = e.target.value; save(); aiSpeak('Системы в норме. Продолжаем полёт.'); };
+  const sp = bx.querySelector('#aiSp'); sp.textContent = AI.prefs.speak ? '🔊' : '🔇'; sp.onclick = () => { AI.prefs.speak = !AI.prefs.speak; sp.textContent = AI.prefs.speak ? '🔊' : '🔇'; try { speechSynthesis.cancel(); } catch (e) {} save(); };
+  b.onclick = () => { aiAudioCtx(); AI.open = !AI.open; bx.hidden = !AI.open; if (AI.open && !AI.log.length) { aiAdd('ai', 'Бортовой компьютер на связи. Спросите о полёте, планетах и галактиках или дайте команду: «запусти первый двигатель».'); } };
+  bx.querySelector('#aiX').onclick = () => { AI.open = false; bx.hidden = true; };
+  const inp = bx.querySelector('#aiIn'); const go = () => { const v = inp.value; inp.value = ''; aiAsk(v); };
+  bx.querySelector('#aiSend').onclick = go; inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); }; inp.onkeyup = (e) => e.stopPropagation(); inp.onkeypress = (e) => e.stopPropagation();
+  bx.querySelector('#aiMicB').onclick = () => { aiAudioCtx(); aiMic(); }; bx.querySelectorAll('.ch button').forEach((x) => { x.onclick = () => { aiAudioCtx(); aiAsk(x.dataset.q); }; });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyV' && document.body.classList.contains('sp-on') && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) { aiAudioCtx(); if (!AI.open) b.click(); aiMic(); } });
+}
+if (document.readyState !== 'loading') aiBuild(); else addEventListener('DOMContentLoaded', aiBuild);
+try { window.AI = AI; window.aiAsk = aiAsk; window.aiLocal = aiLocal; window.aiCtx = aiCtx; } catch (e) {}
 
 // бег: процедурный цикл (мировые повороты от позы покоя), общий для всех персонажей
 const RUN_G = {"N":32,"cyc":1.32,"cap":3.2,"D":[0.0,0.0312,0.0625,0.0938,0.125,0.1562,0.1875,0.2188,0.25,0.2812,0.3125,0.3438,0.375,0.4062,0.4375,0.4688,0.5,0.5312,0.5625,0.5938,0.625,0.6562,0.6875,0.7188,0.75,0.7812,0.8125,0.8438,0.875,0.9062,0.9375,0.9688,1.0],"hy":[-0.028,-0.0271,-0.0245,-0.0206,-0.016,-0.0114,-0.0075,-0.0049,-0.004,-0.0049,-0.0075,-0.0114,-0.016,-0.0206,-0.0245,-0.0271,-0.028,-0.0271,-0.0245,-0.0206,-0.016,-0.0114,-0.0075,-0.0049,-0.004,-0.0049,-0.0075,-0.0114,-0.016,-0.0206,-0.0245,-0.0271],"hz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bones":["Hips","LeftUpLeg","LeftLeg","LeftFoot","LeftToeBase","RightUpLeg","RightLeg","RightFoot","RightToeBase","Spine","Spine1","Spine2","LeftArm","LeftForeArm","Neck","Head","RightArm","RightForeArm"],"q":[[[0.0,0.0,-0.0349,0.9994],[0.0,0.0,0.1392,0.9903],[0.0,0.0,-0.309,0.9511],[0.0,0.0,0.1564,0.9877],[0.0,0.0,0.0,1.0],[0.0,0.0,0.1392,0.9903],[0.0,0.0,0.7314,-0.682],[0.0,0.0,0.3165,0.9486],[0.0,0.0,0.0,1.0],[0.0,0.0,-0.0349,0.9994],[0.0,0.0,-0.0175,0.9998],[0.0,0.0,-0.0175,0.9998],[0.0522,0.0037,0.139,0.9889],[0.0493,0.1228,0.6455,0.7522],[0.0,0.0,0.0523,0.9986],[0.0,0.0,0.0436,0.999],[-0.0522,-0.0037,0.139,0.9889],[-0.0493,-0.1228,0.6455,0.7522]],[[-0.0004,0.0102,-0.0349,0.9993],[-0.0001,-0.0102,0.0749,0.9971],[0.0,0.0,-0.3068,0.9518],[0.0,0.0,0.1828,0.9832],[0.0,0.0,0.0136,0.9999],[-0.0014,-0.0101,0.2029,0.9791],[0.0,0.0,0.7214,-0.6925],[0.0,0.0,0.2825,0.9593],[0.0,0.0,0.0,1.0],[0.0007,-0.0071,-0.0349,0.9994],[0.0018,-0.0114,-0.0175,0.9998],[0.0016,-0.0084,-0.0175,0.9998],[0.0523,0.0001,0.206,0.9772],[0.0679,0.1136,0.6607,0.7389],[-0.0016,0.0101,0.0523,0.9986],[-0.0004,0.0068,0.0436,0.999],[-0.0518,-0.0072,0.0714,0.9961],[-0.0296,-0.129,0.63,0.7653]],[[-0.0007,0.02,-0.0349,0.9992],[0.0011,-0.02,0.0127,0.9997],[0.0,0.0,-0.3002,0.9539],[0.0,0.0,0.2068,0.9784],[0.0,0.0,0.0267,0.9996],[-0.0039,-0.0196,0.2633,0.9645],[-0.0,-0.0,0.6914,-0.7225],[0.0,0.0,0.237,0.9715],[0.0,0.0,0.0,1.0],[0.0015,-0.0139,-0.0349,0.9993],[0.0036,-0.0224,-0.0174,0.9996],[0.0032,-0.0164,-0.0174,0.9997],[0.0522,-0.0033,0.2695,0.9616],[0.0841,0.1021,0.6751,0.7258],[-0.0031,0.0198,0.0523,0.9984],[-0.0008,0.0133,0.0436,0.999],[-0.0513,-0.0106,0.006,0.9986],[-0.0099,-0.132,0.6148,0.7775]],[[-0.001,0.0291,-0.0349,0.999],[0.0033,-0.0289,-0.0446,0.9986],[0.0,0.0,-0.2894,0.9572],[0.0,0.0,0.2294,0.9733],[0.0,0.0,0.0388,0.9992],[-0.0073,-0.0282,0.3181,0.9476],[-0.0,-0.0,0.6408,-0.7677],[0.0,0.0,0.1819,0.9833],[0.0,0.0,0.0,1.0],[0.0021,-0.0202,-0.0349,0.9992],[0.0052,-0.0326,-0.0174,0.9993],[0.0046,-0.0238,-0.0174,0.9996],[0.0519,-0.0065,0.327,0.9436],[0.0975,0.0895,0.6881,0.7134],[-0.0045,0.0287,0.0523,0.9982],[-0.0012,0.0194,0.0436,0.9989],[-0.0505,-0.0136,-0.0542,0.9972],[0.0085,-0.1321,0.6006,0.7885]],[[-0.0013,0.037,-0.0349,0.9987],[0.0061,-0.0365,-0.0947,0.9948],[0.0,0.0,-0.2748,0.9615],[0.0,0.0,0.251,0.968],[0.0,0.0,0.0493,0.9988],[-0.0111,-0.0353,0.3652,0.9302],[-0.0,-0.0,0.57,-0.8216],[0.0,0.0,0.12,0.9928],[0.0,0.0,0.0,1.0],[0.0027,-0.0258,-0.0349,0.9991],[0.0066,-0.0414,-0.0174,0.999],[0.0059,-0.0303,-0.0174,0.9994],[0.0515,-0.0092,0.3764,0.925],[0.1076,0.077,0.6993,0.7024],[-0.0058,0.0366,0.0523,0.9979],[-0.0015,0.0246,0.0436,0.9987],[-0.0497,-0.0163,-0.1068,0.9929],[0.0244,-0.13,0.588,0.7979]],[[-0.0015,0.0435,-0.0349,0.9984],[0.0089,-0.0426,-0.1356,0.9898],[0.0,0.0,-0.2569,0.9664],[0.0,0.0,0.2713,0.9625],[0.0,0.0,0.058,0.9983],[-0.0147,-0.0409,0.4031,0.9141],[-0.0,-0.0,0.4815,-0.8765],[0.0,0.0,0.0548,0.9985],[0.0,0.0,0.0,1.0],[0.0032,-0.0303,-0.0349,0.9989],[0.0077,-0.0487,-0.0174,0.9986],[0.0069,-0.0356,-0.0174,0.9992],[0.0511,-0.0114,0.4162,0.9078],[0.1148,0.0659,0.7084,0.6933],[-0.0068,0.043,0.0523,0.9977],[-0.0018,0.029,0.0436,0.9986],[-0.049,-0.0184,-0.1498,0.9873],[0.0373,-0.127,0.5776,0.8055]],[[-0.0017,0.0483,-0.0349,0.9982],[0.0113,-0.047,-0.1658,0.985],[0.0,0.0,-0.2365,0.9716],[0.0,0.0,0.2891,0.9573],[0.0,0.0,0.0645,0.9979],[-0.0178,-0.045,0.4309,0.9011],[-0.0,-0.0,0.3806,-0.9248],[0.0,0.0,-0.0093,1.0],[0.0,0.0,0.0,1.0],[0.0035,-0.0337,-0.0349,0.9988],[0.0086,-0.0541,-0.0174,0.9983],[0.0077,-0.0396,-0.0174,0.999],[0.0507,-0.0131,0.4452,0.8939],[0.1193,0.0572,0.7151,0.6864],[-0.0076,0.0478,0.0523,0.9975],[-0.002,0.0322,0.0436,0.9985],[-0.0484,-0.02,-0.1816,0.982],[0.0466,-0.1239,0.5698,0.8111]],[[-0.0018,0.0513,-0.0349,0.9981],[0.013,-0.0497,-0.1843,0.9815],[0.0,0.0,-0.2141,0.9768],[0.0,0.0,0.3024,0.9532],[0.0,0.0,0.0684,0.9977],[-0.0198,-0.0474,0.4477,0.8927],[-0.0,-0.0,0.2767,-0.9609],[0.0,0.0,-0.0673,0.9977],[0.0,0.0,0.0,1.0],[0.0038,-0.0357,-0.0349,0.9987],[0.0091,-0.0575,-0.0174,0.9982],[0.0082,-0.042,-0.0174,0.9989],[0.0504,-0.0141,0.4629,0.8849],[0.1218,0.0517,0.7192,0.6821],[-0.008,0.0507,0.0523,0.9973],[-0.0021,0.0342,0.0436,0.9985],[-0.048,-0.021,-0.2011,0.9782],[0.0522,-0.1216,0.5649,0.8145]],[[-0.0018,0.0523,-0.0349,0.998],[0.0135,-0.0506,-0.1905,0.9803],[0.0,0.0,-0.1908,0.9816],[0.0,0.0,0.309,0.9511],[0.0,0.0,0.0698,0.9976],[-0.0204,-0.0482,0.4534,0.8898],[-0.0,-0.0,0.1908,-0.9816],[0.0,0.0,-0.1097,0.994],[0.0,0.0,0.0,1.0],[0.0038,-0.0364,-0.0349,0.9987],[0.0093,-0.0586,-0.0174,0.9981],[0.0083,-0.0428,-0.0174,0.9989],[0.0503,-0.0144,0.4688,0.8817],[0.1226,0.0498,0.7206,0.6807],[-0.0082,0.0517,0.0523,0.9973],[-0.0021,0.0348,0.0436,0.9984],[-0.0478,-0.0213,-0.2076,0.9768],[0.0541,-0.1208,0.5633,0.8156]],[[-0.0018,0.0513,-0.0349,0.9981],[0.013,-0.0497,-0.1843,0.9815],[0.0,0.0,-0.2767,0.9609],[0.0,0.0,0.2235,0.9747],[0.0,0.0,0.0684,0.9977],[-0.0198,-0.0474,0.4477,0.8927],[-0.0,-0.0,0.2141,-0.9768],[0.0,0.0,-0.1599,0.9871],[0.0,0.0,0.0,1.0],[0.0038,-0.0357,-0.0349,0.9987],[0.0091,-0.0575,-0.0174,0.9982],[0.0082,-0.042,-0.0174,0.9989],[0.0504,-0.0141,0.4629,0.8849],[0.1218,0.0517,0.7192,0.6821],[-0.008,0.0507,0.0523,0.9973],[-0.0021,0.0342,0.0436,0.9985],[-0.048,-0.021,-0.2011,0.9782],[0.0522,-0.1216,0.5649,0.8145]],[[-0.0017,0.0483,-0.0349,0.9982],[0.0113,-0.047,-0.1658,0.985],[0.0,0.0,-0.3806,0.9248],[0.0,0.0,0.2633,0.9647],[0.0,0.0,0.0645,0.9979],[-0.0178,-0.045,0.4309,0.9011],[-0.0,-0.0,0.2365,-0.9716],[0.0,0.0,-0.1289,0.9917],[0.0,0.0,0.0,1.0],[0.0035,-0.0337,-0.0349,0.9988],[0.0086,-0.0541,-0.0174,0.9983],[0.0077,-0.0396,-0.0174,0.999],[0.0507,-0.0131,0.4452,0.8939],[0.1193,0.0572,0.7151,0.6864],[-0.0076,0.0478,0.0523,0.9975],[-0.002,0.0322,0.0436,0.9985],[-0.0484,-0.02,-0.1816,0.982],[0.0466,-0.1239,0.5698,0.8111]],[[-0.0015,0.0435,-0.0349,0.9984],[0.0089,-0.0426,-0.1356,0.9898],[0.0,0.0,-0.4815,0.8765],[0.0,0.0,0.2984,0.9544],[0.0,0.0,0.058,0.9983],[-0.0147,-0.0409,0.4031,0.9141],[-0.0,-0.0,0.2569,-0.9664],[0.0,0.0,-0.0903,0.9959],[0.0,0.0,0.0,1.0],[0.0032,-0.0303,-0.0349,0.9989],[0.0077,-0.0487,-0.0174,0.9986],[0.0069,-0.0356,-0.0174,0.9992],[0.0511,-0.0114,0.4162,0.9078],[0.1148,0.0659,0.7084,0.6933],[-0.0068,0.043,0.0523,0.9977],[-0.0018,0.029,0.0436,0.9986],[-0.049,-0.0184,-0.1498,0.9873],[0.0373,-0.127,0.5776,0.8055]],[[-0.0013,0.037,-0.0349,0.9987],[0.0061,-0.0365,-0.0947,0.9948],[0.0,0.0,-0.57,0.8216],[0.0,0.0,0.3253,0.9456],[0.0,0.0,0.0493,0.9988],[-0.0111,-0.0353,0.3652,0.9302],[-0.0,-0.0,0.2748,-0.9615],[0.0,0.0,-0.0456,0.999],[0.0,0.0,0.0,1.0],[0.0027,-0.0258,-0.0349,0.9991],[0.0066,-0.0414,-0.0174,0.999],[0.0059,-0.0303,-0.0174,0.9994],[0.0515,-0.0092,0.3764,0.925],[0.1076,0.077,0.6993,0.7024],[-0.0058,0.0366,0.0523,0.9979],[-0.0015,0.0246,0.0436,0.9987],[-0.0497,-0.0163,-0.1068,0.9929],[0.0244,-0.13,0.588,0.7979]],[[-0.001,0.0291,-0.0349,0.999],[0.0033,-0.0289,-0.0446,0.9986],[0.0,0.0,-0.6408,0.7677],[0.0,0.0,0.3417,0.9398],[0.0,0.0,0.0388,0.9992],[-0.0073,-0.0282,0.3181,0.9476],[-0.0,-0.0,0.2894,-0.9572],[0.0,0.0,0.0035,1.0],[0.0,0.0,0.0,1.0],[0.0021,-0.0202,-0.0349,0.9992],[0.0052,-0.0326,-0.0174,0.9993],[0.0046,-0.0238,-0.0174,0.9996],[0.0519,-0.0065,0.327,0.9436],[0.0975,0.0895,0.6881,0.7134],[-0.0045,0.0287,0.0523,0.9982],[-0.0012,0.0194,0.0436,0.9989],[-0.0505,-0.0136,-0.0542,0.9972],[0.0085,-0.1321,0.6006,0.7885]],[[-0.0007,0.02,-0.0349,0.9992],[0.0011,-0.02,0.0127,0.9997],[0.0,0.0,-0.6914,0.7225],[0.0,0.0,0.3462,0.9382],[0.0,0.0,0.0267,0.9996],[-0.0039,-0.0196,0.2633,0.9645],[-0.0,-0.0,0.3002,-0.9539],[0.0,0.0,0.0549,0.9985],[0.0,0.0,0.0,1.0],[0.0015,-0.0139,-0.0349,0.9993],[0.0036,-0.0224,-0.0174,0.9996],[0.0032,-0.0164,-0.0174,0.9997],[0.0522,-0.0033,0.2695,0.9616],[0.0841,0.1021,0.6751,0.7258],[-0.0031,0.0198,0.0523,0.9984],[-0.0008,0.0133,0.0436,0.999],[-0.0513,-0.0106,0.006,0.9986],[-0.0099,-0.132,0.6148,0.7775]],[[-0.0004,0.0102,-0.0349,0.9993],[-0.0001,-0.0102,0.0749,0.9971],[-0.0,-0.0,-0.7214,0.6925],[0.0,0.0,0.3378,0.9412],[0.0,0.0,0.0136,0.9999],[-0.0014,-0.0101,0.2029,0.9791],[-0.0,-0.0,0.3068,-0.9518],[0.0,0.0,0.1066,0.9943],[0.0,0.0,0.0,1.0],[0.0007,-0.0071,-0.0349,0.9994],[0.0018,-0.0114,-0.0175,0.9998],[0.0016,-0.0084,-0.0175,0.9998],[0.0523,0.0001,0.206,0.9772],[0.0679,0.1136,0.6607,0.7389],[-0.0016,0.0101,0.0523,0.9986],[-0.0004,0.0068,0.0436,0.999],[-0.0518,-0.0072,0.0714,0.9961],[-0.0296,-0.129,0.63,0.7653]],[[-0.0,0.0,-0.0349,0.9994],[-0.0,-0.0,0.1392,0.9903],[-0.0,-0.0,-0.7314,0.682],[0.0,0.0,0.3165,0.9486],[0.0,0.0,0.0,1.0],[-0.0,-0.0,0.1392,0.9903],[-0.0,-0.0,0.309,-0.9511],[0.0,0.0,0.1564,0.9877],[0.0,0.0,0.0,1.0],[0.0,-0.0,-0.0349,0.9994],[0.0,-0.0,-0.0175,0.9998],[0.0,-0.0,-0.0175,0.9998],[0.0522,0.0037,0.139,0.9889],[0.0493,0.1228,0.6455,0.7522],[-0.0,0.0,0.0523,0.9986],[-0.0,0.0,0.0436,0.999],[-0.0522,-0.0037,0.139,0.9889],[-0.0493,-0.1228,0.6455,0.7522]],[[0.0004,-0.0102,-0.0349,0.9993],[0.0014,0.0101,0.2029,0.9791],[-0.0,-0.0,-0.7214,0.6925],[0.0,0.0,0.2825,0.9593],[0.0,0.0,0.0,1.0],[0.0001,0.0102,0.0749,0.9971],[-0.0,-0.0,0.3068,-0.9518],[0.0,0.0,0.1828,0.9832],[0.0,0.0,0.0136,0.9999],[-0.0007,0.0071,-0.0349,0.9994],[-0.0018,0.0114,-0.0175,0.9998],[-0.0016,0.0084,-0.0175,0.9998],[0.0518,0.0072,0.0714,0.9961],[0.0296,0.129,0.63,0.7653],[0.0016,-0.0101,0.0523,0.9986],[0.0004,-0.0068,0.0436,0.999],[-0.0523,-0.0001,0.206,0.9772],[-0.0679,-0.1136,0.6607,0.7389]],[[0.0007,-0.02,-0.0349,0.9992],[0.0039,0.0196,0.2633,0.9645],[0.0,0.0,-0.6914,0.7225],[0.0,0.0,0.237,0.9715],[0.0,0.0,0.0,1.0],[-0.0011,0.02,0.0127,0.9997],[-0.0,-0.0,0.3002,-0.9539],[0.0,0.0,0.2068,0.9784],[0.0,0.0,0.0267,0.9996],[-0.0015,0.0139,-0.0349,0.9993],[-0.0036,0.0224,-0.0174,0.9996],[-0.0032,0.0164,-0.0174,0.9997],[0.0513,0.0106,0.006,0.9986],[0.0099,0.132,0.6148,0.7775],[0.0031,-0.0198,0.0523,0.9984],[0.0008,-0.0133,0.0436,0.999],[-0.0522,0.0033,0.2695,0.9616],[-0.0841,-0.1021,0.6751,0.7258]],[[0.001,-0.0291,-0.0349,0.999],[0.0073,0.0282,0.3181,0.9476],[0.0,0.0,-0.6408,0.7677],[0.0,0.0,0.1819,0.9833],[0.0,0.0,0.0,1.0],[-0.0033,0.0289,-0.0446,0.9986],[-0.0,-0.0,0.2894,-0.9572],[0.0,0.0,0.2294,0.9733],[0.0,0.0,0.0388,0.9992],[-0.0021,0.0202,-0.0349,0.9992],[-0.0052,0.0326,-0.0174,0.9993],[-0.0046,0.0238,-0.0174,0.9996],[0.0505,0.0136,-0.0542,0.9972],[-0.0085,0.1321,0.6006,0.7885],[0.0045,-0.0287,0.0523,0.9982],[0.0012,-0.0194,0.0436,0.9989],[-0.0519,0.0065,0.327,0.9436],[-0.0975,-0.0895,0.6881,0.7134]],[[0.0013,-0.037,-0.0349,0.9987],[0.0111,0.0353,0.3652,0.9302],[0.0,0.0,-0.57,0.8216],[0.0,0.0,0.12,0.9928],[0.0,0.0,0.0,1.0],[-0.0061,0.0365,-0.0947,0.9948],[-0.0,-0.0,0.2748,-0.9615],[0.0,0.0,0.251,0.968],[0.0,0.0,0.0493,0.9988],[-0.0027,0.0258,-0.0349,0.9991],[-0.0066,0.0414,-0.0174,0.999],[-0.0059,0.0303,-0.0174,0.9994],[0.0497,0.0163,-0.1068,0.9929],[-0.0244,0.13,0.588,0.7979],[0.0058,-0.0366,0.0523,0.9979],[0.0015,-0.0246,0.0436,0.9987],[-0.0515,0.0092,0.3764,0.925],[-0.1076,-0.077,0.6993,0.7024]],[[0.0015,-0.0435,-0.0349,0.9984],[0.0147,0.0409,0.4031,0.9141],[0.0,0.0,-0.4815,0.8765],[0.0,0.0,0.0548,0.9985],[0.0,0.0,0.0,1.0],[-0.0089,0.0426,-0.1356,0.9898],[-0.0,-0.0,0.2569,-0.9664],[0.0,0.0,0.2713,0.9625],[0.0,0.0,0.058,0.9983],[-0.0032,0.0303,-0.0349,0.9989],[-0.0077,0.0487,-0.0174,0.9986],[-0.0069,0.0356,-0.0174,0.9992],[0.049,0.0184,-0.1498,0.9873],[-0.0373,0.127,0.5776,0.8055],[0.0068,-0.043,0.0523,0.9977],[0.0018,-0.029,0.0436,0.9986],[-0.0511,0.0114,0.4162,0.9078],[-0.1148,-0.0659,0.7084,0.6933]],[[0.0017,-0.0483,-0.0349,0.9982],[0.0178,0.045,0.4309,0.9011],[0.0,0.0,-0.3806,0.9248],[0.0,0.0,-0.0093,1.0],[0.0,0.0,0.0,1.0],[-0.0113,0.047,-0.1658,0.985],[-0.0,-0.0,0.2365,-0.9716],[0.0,0.0,0.2891,0.9573],[0.0,0.0,0.0645,0.9979],[-0.0035,0.0337,-0.0349,0.9988],[-0.0086,0.0541,-0.0174,0.9983],[-0.0077,0.0396,-0.0174,0.999],[0.0484,0.02,-0.1816,0.982],[-0.0466,0.1239,0.5698,0.8111],[0.0076,-0.0478,0.0523,0.9975],[0.002,-0.0322,0.0436,0.9985],[-0.0507,0.0131,0.4452,0.8939],[-0.1193,-0.0572,0.7151,0.6864]],[[0.0018,-0.0513,-0.0349,0.9981],[0.0198,0.0474,0.4477,0.8927],[0.0,0.0,-0.2767,0.9609],[0.0,0.0,-0.0673,0.9977],[0.0,0.0,0.0,1.0],[-0.013,0.0497,-0.1843,0.9815],[-0.0,-0.0,0.2141,-0.9768],[0.0,0.0,0.3024,0.9532],[0.0,0.0,0.0684,0.9977],[-0.0038,0.0357,-0.0349,0.9987],[-0.0091,0.0575,-0.0174,0.9982],[-0.0082,0.042,-0.0174,0.9989],[0.048,0.021,-0.2011,0.9782],[-0.0522,0.1216,0.5649,0.8145],[0.008,-0.0507,0.0523,0.9973],[0.0021,-0.0342,0.0436,0.9985],[-0.0504,0.0141,0.4629,0.8849],[-0.1218,-0.0517,0.7192,0.6821]],[[0.0018,-0.0523,-0.0349,0.998],[0.0204,0.0482,0.4534,0.8898],[0.0,0.0,-0.1908,0.9816],[0.0,0.0,-0.1097,0.994],[0.0,0.0,0.0,1.0],[-0.0135,0.0506,-0.1905,0.9803],[-0.0,-0.0,0.1908,-0.9816],[0.0,0.0,0.309,0.9511],[0.0,0.0,0.0698,0.9976],[-0.0038,0.0364,-0.0349,0.9987],[-0.0093,0.0586,-0.0174,0.9981],[-0.0083,0.0428,-0.0174,0.9989],[0.0478,0.0213,-0.2076,0.9768],[-0.0541,0.1208,0.5633,0.8156],[0.0082,-0.0517,0.0523,0.9973],[0.0021,-0.0348,0.0436,0.9984],[-0.0503,0.0144,0.4688,0.8817],[-0.1226,-0.0498,0.7206,0.6807]],[[0.0018,-0.0513,-0.0349,0.9981],[0.0198,0.0474,0.4477,0.8927],[0.0,0.0,-0.2141,0.9768],[0.0,0.0,-0.1599,0.9871],[0.0,0.0,0.0,1.0],[-0.013,0.0497,-0.1843,0.9815],[-0.0,-0.0,0.2767,-0.9609],[0.0,0.0,0.2235,0.9747],[0.0,0.0,0.0684,0.9977],[-0.0038,0.0357,-0.0349,0.9987],[-0.0091,0.0575,-0.0174,0.9982],[-0.0082,0.042,-0.0174,0.9989],[0.048,0.021,-0.2011,0.9782],[-0.0522,0.1216,0.5649,0.8145],[0.008,-0.0507,0.0523,0.9973],[0.0021,-0.0342,0.0436,0.9985],[-0.0504,0.0141,0.4629,0.8849],[-0.1218,-0.0517,0.7192,0.6821]],[[0.0017,-0.0483,-0.0349,0.9982],[0.0178,0.045,0.4309,0.9011],[0.0,0.0,-0.2365,0.9716],[0.0,0.0,-0.1289,0.9917],[0.0,0.0,0.0,1.0],[-0.0113,0.047,-0.1658,0.985],[-0.0,-0.0,0.3806,-0.9248],[0.0,0.0,0.2633,0.9647],[0.0,0.0,0.0645,0.9979],[-0.0035,0.0337,-0.0349,0.9988],[-0.0086,0.0541,-0.0174,0.9983],[-0.0077,0.0396,-0.0174,0.999],[0.0484,0.02,-0.1816,0.982],[-0.0466,0.1239,0.5698,0.8111],[0.0076,-0.0478,0.0523,0.9975],[0.002,-0.0322,0.0436,0.9985],[-0.0507,0.0131,0.4452,0.8939],[-0.1193,-0.0572,0.7151,0.6864]],[[0.0015,-0.0435,-0.0349,0.9984],[0.0147,0.0409,0.4031,0.9141],[0.0,0.0,-0.2569,0.9664],[0.0,0.0,-0.0903,0.9959],[0.0,0.0,0.0,1.0],[-0.0089,0.0426,-0.1356,0.9898],[-0.0,-0.0,0.4815,-0.8765],[0.0,0.0,0.2984,0.9544],[0.0,0.0,0.058,0.9983],[-0.0032,0.0303,-0.0349,0.9989],[-0.0077,0.0487,-0.0174,0.9986],[-0.0069,0.0356,-0.0174,0.9992],[0.049,0.0184,-0.1498,0.9873],[-0.0373,0.127,0.5776,0.8055],[0.0068,-0.043,0.0523,0.9977],[0.0018,-0.029,0.0436,0.9986],[-0.0511,0.0114,0.4162,0.9078],[-0.1148,-0.0659,0.7084,0.6933]],[[0.0013,-0.037,-0.0349,0.9987],[0.0111,0.0353,0.3652,0.9302],[0.0,0.0,-0.2748,0.9615],[0.0,0.0,-0.0456,0.999],[0.0,0.0,0.0,1.0],[-0.0061,0.0365,-0.0947,0.9948],[-0.0,-0.0,0.57,-0.8216],[0.0,0.0,0.3253,0.9456],[0.0,0.0,0.0493,0.9988],[-0.0027,0.0258,-0.0349,0.9991],[-0.0066,0.0414,-0.0174,0.999],[-0.0059,0.0303,-0.0174,0.9994],[0.0497,0.0163,-0.1068,0.9929],[-0.0244,0.13,0.588,0.7979],[0.0058,-0.0366,0.0523,0.9979],[0.0015,-0.0246,0.0436,0.9987],[-0.0515,0.0092,0.3764,0.925],[-0.1076,-0.077,0.6993,0.7024]],[[0.001,-0.0291,-0.0349,0.999],[0.0073,0.0282,0.3181,0.9476],[0.0,0.0,-0.2894,0.9572],[0.0,0.0,0.0035,1.0],[0.0,0.0,0.0,1.0],[-0.0033,0.0289,-0.0446,0.9986],[-0.0,-0.0,0.6408,-0.7677],[0.0,0.0,0.3417,0.9398],[0.0,0.0,0.0388,0.9992],[-0.0021,0.0202,-0.0349,0.9992],[-0.0052,0.0326,-0.0174,0.9993],[-0.0046,0.0238,-0.0174,0.9996],[0.0505,0.0136,-0.0542,0.9972],[-0.0085,0.1321,0.6006,0.7885],[0.0045,-0.0287,0.0523,0.9982],[0.0012,-0.0194,0.0436,0.9989],[-0.0519,0.0065,0.327,0.9436],[-0.0975,-0.0895,0.6881,0.7134]],[[0.0007,-0.02,-0.0349,0.9992],[0.0039,0.0196,0.2633,0.9645],[0.0,0.0,-0.3002,0.9539],[0.0,0.0,0.0549,0.9985],[0.0,0.0,0.0,1.0],[-0.0011,0.02,0.0127,0.9997],[-0.0,-0.0,0.6914,-0.7225],[0.0,0.0,0.3462,0.9382],[0.0,0.0,0.0267,0.9996],[-0.0015,0.0139,-0.0349,0.9993],[-0.0036,0.0224,-0.0174,0.9996],[-0.0032,0.0164,-0.0174,0.9997],[0.0513,0.0106,0.006,0.9986],[0.0099,0.132,0.6148,0.7775],[0.0031,-0.0198,0.0523,0.9984],[0.0008,-0.0133,0.0436,0.999],[-0.0522,0.0033,0.2695,0.9616],[-0.0841,-0.1021,0.6751,0.7258]],[[0.0004,-0.0102,-0.0349,0.9993],[0.0014,0.0101,0.2029,0.9791],[0.0,0.0,-0.3068,0.9518],[0.0,0.0,0.1066,0.9943],[0.0,0.0,0.0,1.0],[0.0001,0.0102,0.0749,0.9971],[0.0,0.0,0.7214,-0.6925],[0.0,0.0,0.3378,0.9412],[0.0,0.0,0.0136,0.9999],[-0.0007,0.0071,-0.0349,0.9994],[-0.0018,0.0114,-0.0175,0.9998],[-0.0016,0.0084,-0.0175,0.9998],[0.0518,0.0072,0.0714,0.9961],[0.0296,0.129,0.63,0.7653],[0.0016,-0.0101,0.0523,0.9986],[0.0004,-0.0068,0.0436,0.999],[-0.0523,-0.0001,0.206,0.9772],[-0.0679,-0.1136,0.6607,0.7389]]]};
