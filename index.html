@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <script>
-    // ЗАКРЫТЫЙ ДОСТУП на время разработки. Чтобы открыть сайт всем, поставь OPEN = true (и выложи).
+    // Сайт открыт всем (OPEN = true). Чтобы снова закрыть на время работ, поставь OPEN = false (и выложи).
     // Для себя: открой yugiyugi.ru/?dev=КЛЮЧ один раз, браузер запомнит. Это лёгкая защита от посторонних, не пароль.
     (function () {
-        var OPEN = false, KEY = '8386366590da62ba';
+        var OPEN = true, KEY = '8386366590da62ba';
         if (OPEN) return;
         try {
             var u = new URL(location.href), k = u.searchParams.get('dev');
