@@ -6464,7 +6464,7 @@ try { window.scApply = scApply; window.SCN_P = SCN_P; window.scRender = scRender
 // Ключ DeepSeek лежит ТОЛЬКО на сервере (game/server/space-ai-server.js, переменная окружения). Здесь — только адрес прокси.
 const AI = { open: false, log: [], busy: false, rec: null, voices: [], prefs: { voice: '', style: 'pilot', speak: true }, actx: null, srvOk: null };
 try { Object.assign(AI.prefs, JSON.parse(localStorage.getItem('spai') || '{}')); } catch (e) {}
-const AI_URL = (window.SPAI_URL || '/api/space-ai'), AI_TTS = (window.SPAI_TTS || '/api/space-tts'), AI_VOICES = (window.SPAI_VOICES || '/api/space-voices');
+const AI_URL = (window.SPAI_URL || 'https://strawberry-ai.taras-pavlov-92.workers.dev'), AI_TTS = (window.SPAI_TTS || '/api/space-tts'), AI_VOICES = (window.SPAI_VOICES || '/api/space-voices');
 const AI_STYLES = { pilot: { n: 'Пилот — спокойный', rate: 0.94, pitch: 0.82 }, ground: { n: 'Оператор ЦУП', rate: 1.0, pitch: 0.7 }, eng: { n: 'Бортинженер — низкий', rate: 0.9, pitch: 0.6 } };
 const AI_MALE = /pavel|павел|yuri|юрий|dmitri|dmitry|дмитр|maxim|максим|nikolay|николай|ivan|иван|sergey|сергей|aleks|алекс|denis|денис|ruslan|руслан|male|муж/i, AI_FEM = /irina|ирина|svetlana|светлан|milena|милена|katya|катя|tatyana|татьян|anna|анна|alena|алён|elena|елена|female|жен|google/i;
 function aiCtx() {   // только реальные значения из симулятора
