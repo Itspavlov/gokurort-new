@@ -571,35 +571,7 @@ function wireAdForm(screen) {
     };
 
     // перетаскивание фото мышью: бросили на другое место — порядок поменялся (на телефоне для этого звёздочка)
-    const photoGrid = screen.querySelector('#fmPhotos');
-    let dragFrom = -1;
-    photoGrid.addEventListener('dragstart', (ev) => {
-        const tile = ev.target.closest('[data-i]');
-        if (!tile) return;
-        dragFrom = Number(tile.dataset.i);
-        tile.classList.add('dragging');
-        if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(dragFrom)); }
-    });
-    photoGrid.addEventListener('dragend', () => {
-        dragFrom = -1;
-        photoGrid.querySelectorAll('.dragging, .drag-over').forEach((x) => x.classList.remove('dragging', 'drag-over'));
-    });
-    photoGrid.addEventListener('dragover', (ev) => {
-        const tile = ev.target.closest('[data-i]');
-        if (!tile || dragFrom < 0) return;
-        ev.preventDefault();
-        photoGrid.querySelectorAll('.drag-over').forEach((x) => { if (x !== tile) x.classList.remove('drag-over'); });
-        tile.classList.add('drag-over');
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-    });
-    photoGrid.addEventListener('drop', (ev) => {
-        const tile = ev.target.closest('[data-i]');
-        if (!tile || dragFrom < 0) return;
-        ev.preventDefault();
-        const from = dragFrom;
-        dragFrom = -1;
-        movePhoto(from, Number(tile.dataset.i));
-    });
+    photoGridDnD(screen.querySelector('#fmPhotos'), movePhoto);
 
     // Адрес: подсказки при вводе, карта с меткой и «Выбрать». Тот же сценарий, что у развлечений,
     // поездок и работы — он живёт в addrPickerInit, чтобы вёл себя одинаково везде.
@@ -612,6 +584,40 @@ function wireAdForm(screen) {
     updatePickDist();
 
     screen.querySelector('#fmSave').onclick = saveAdForm;
+}
+
+// Перетаскивание фото мышью: grid — контейнер с плитками [data-i], onMove(from, to) — что сделать с порядком.
+// На телефоне перетаскивания нет — там звёздочка «сделать главным» (data-cover).
+function photoGridDnD(grid, onMove) {
+    if (!grid) return;
+    let from = -1;
+    grid.addEventListener('dragstart', (ev) => {
+        const tile = ev.target.closest('[data-i]');
+        if (!tile) return;
+        from = Number(tile.dataset.i);
+        tile.classList.add('dragging');
+        if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(from)); }
+    });
+    grid.addEventListener('dragend', () => {
+        from = -1;
+        grid.querySelectorAll('.dragging, .drag-over').forEach((x) => x.classList.remove('dragging', 'drag-over'));
+    });
+    grid.addEventListener('dragover', (ev) => {
+        const tile = ev.target.closest('[data-i]');
+        if (!tile || from < 0) return;
+        ev.preventDefault();
+        grid.querySelectorAll('.drag-over').forEach((x) => { if (x !== tile) x.classList.remove('drag-over'); });
+        tile.classList.add('drag-over');
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+    });
+    grid.addEventListener('drop', (ev) => {
+        const tile = ev.target.closest('[data-i]');
+        if (!tile || from < 0) return;
+        ev.preventDefault();
+        const f = from;
+        from = -1;
+        if (typeof onMove === 'function') onMove(f, Number(tile.dataset.i));
+    });
 }
 
 function renderFormPhotos() {

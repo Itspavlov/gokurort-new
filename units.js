@@ -149,7 +149,7 @@ function unitsPaint() {
     list.innerHTML = units.map((u, i) => `
         <div class="unit-row">
             <button type="button" class="unit-main" data-unit-edit="${i}"><b>${unitEsc(u.name)}</b>
-                <small>Вариант ${i + 2} · ${unitEsc(fmtMoney(u.priceNum))}${unitPerWord()}${u.guests ? ' · до ' + unitEsc(u.guests) + ' гост.' : ''}${u.busy.size ? ' · занято дат: ' + u.busy.size : ''}</small></button>
+                <small>Вариант ${i + 2} · ${unitEsc(fmtMoney(u.priceNum))}${unitPerWord()}${u.guests ? ' · до ' + unitEsc(u.guests) + ' гост.' : ''}${u.busy.size ? ' · занято дат: ' + u.busy.size : ''}${(u.photos || []).length < 2 ? ' · нужно 2 фото' : ''}</small></button>
             <button type="button" data-unit-edit="${i}" aria-label="Изменить"><i class="fas fa-pen"></i></button>
             <button type="button" data-unit-del="${i}" aria-label="Удалить"><i class="fas fa-trash"></i></button>
         </div>`).join('');
@@ -167,7 +167,7 @@ function unitEdit(i) {
     const n = (isNew ? units.length : i) + 2;
     openSheet('Вариант ' + n, `
         <div class="unit-form">
-            <label class="field"><span>Название</span><textarea id="unName" rows="1" maxlength="40" placeholder="Например: комната на двоих">${unitEsc(draft.name)}</textarea></label>
+            <label class="field"><span>Название · до 28 символов</span><textarea id="unName" rows="1" maxlength="28" placeholder="Например: комната на двоих">${unitEsc(draft.name)}</textarea></label>
             <label class="field"><span>Коротко о варианте</span><textarea id="unDesc" rows="2" maxlength="500" placeholder="Чем отличается: вид, этаж, кровати">${unitEsc(draft.description)}</textarea></label>
             <div class="two-cols">
                 <label class="field"><span>Цена, ₽ ${unitPerWord() === '/мес' ? 'за месяц' : 'за сутки'}</span><input id="unPrice" type="number" inputmode="numeric" min="0" value="${draft.priceNum || ''}" placeholder="2500"></label>
@@ -177,6 +177,7 @@ function unitEdit(i) {
             <div class="form-h">Удобства</div>
             <div class="chip-row" id="unAmen">${AMENITIES.map(a => `<button type="button" class="chip chip-toggle ${draft.amenities.has(a.l) ? 'on' : ''}" data-a="${unitEsc(a.l)}"><i class="fas ${a.i}"></i>${unitEsc(a.l)}</button>`).join('')}</div>
             <div class="form-h">Фото (до ${UNIT_PHOTOS_MAX} шт.)</div>
+            <div class="form-hint">Минимум 2 фото. Первое — главное: перетащите фото или нажмите звёздочку.</div>
             <div class="photo-grid" id="unPhotos"></div>
             <input type="file" id="unFile" accept="image/*" multiple hidden>
             <div class="form-h">Занятые даты</div>
@@ -185,16 +186,32 @@ function unitEdit(i) {
         </div>`, (el) => {
         const $ = (id) => el.querySelector('#' + id);
         const paintPhotos = () => {
-            $('unPhotos').innerHTML = draft.photos.map((src, k) => `<div class="photo-tile ${k === 0 ? 'cover' : ''}"><img src="${src}" alt=""><button type="button" data-del="${k}" aria-label="Убрать фото"><i class="fas fa-xmark"></i></button></div>`).join('')
+            $('unPhotos').innerHTML = draft.photos.map((src, k) => `
+                <div class="photo-tile ${k === 0 ? 'cover' : ''}" draggable="true" data-i="${k}">
+                    <img src="${src}" alt="${k === 0 ? 'Главное фото' : ''}">
+                    ${k === 0 ? '' : `<button type="button" class="photo-cover-set" data-cover="${k}" aria-label="Сделать главным" title="Сделать главным"><i class="fas fa-star"></i></button>`}
+                    <button type="button" data-del="${k}" aria-label="Убрать фото"><i class="fas fa-xmark"></i></button>
+                </div>`).join('')
                 + (photoRoom() > 0 ? '<button type="button" class="photo-add"><i class="fas fa-camera"></i><span>Добавить</span></button>' : '');
         };
+        const movePhoto = (from, to) => {
+            const n = draft.photos.length;
+            if (!(from >= 0 && from < n) || !(to >= 0 && to < n) || from === to) return;
+            const [p] = draft.photos.splice(from, 1);
+            draft.photos.splice(to, 0, p);
+            paintPhotos();
+            showToast(to === 0 ? 'Это фото теперь главное' : 'Порядок фото изменён');
+        };
         paintPhotos();
+        photoGridDnD($('unPhotos'), movePhoto);
         $('unAmen').onclick = (ev) => {
             const b = ev.target.closest('.chip-toggle'); if (!b) return;
             if (draft.amenities.has(b.dataset.a)) draft.amenities.delete(b.dataset.a); else draft.amenities.add(b.dataset.a);
             b.classList.toggle('on');
         };
         $('unPhotos').onclick = (ev) => {
+            const cover = ev.target.closest('[data-cover]');
+            if (cover) { movePhoto(Number(cover.dataset.cover), 0); return; }   // звёздочка: фото становится главным
             const d = ev.target.closest('[data-del]');
             if (d) { draft.photos.splice(Number(d.dataset.del), 1); paintPhotos(); return; }
             if (ev.target.closest('.photo-add')) $('unFile').click();
@@ -212,6 +229,12 @@ function unitEdit(i) {
             const name = $('unName').value.trim(), price = Number($('unPrice').value);
             if (!name) { showToast('Назовите вариант, например «комната на двоих»'); $('unName').focus(); return; }
             if (!price || price <= 0) { showToast('Укажите цену варианта'); return; }
+            // вариант без фото никто не выберет: требуем минимум два
+            if (draft.photos.length < 2) {
+                showToast('Добавьте минимум 2 фото варианта');
+                const ph = $('unPhotos'); if (ph) ph.scrollIntoView({ block: 'center' });
+                return;
+            }
             const out = { ...draft, name, priceNum: price, guests: $('unGuests').value.trim(), rooms: $('unRooms').value.trim(), description: $('unDesc').value.trim(), amenities: [...draft.amenities] };
             if (isNew) units.push(out); else units[i] = out;
             closeSheet();
