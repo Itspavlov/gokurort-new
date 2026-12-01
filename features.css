@@ -652,6 +652,10 @@
 .addr-sug button:active { background: var(--glass); }
 .addr-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -6px 0 10px; }
 .pick-note { display: block; color: var(--text-secondary); font-size: 12.5px; text-align: center; }
+/* адрес под меткой: показывается над кнопкой «Выбрать» и меняется, когда метку двигают */
+.pick-addr { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 14px;
+    background: var(--glass); border: 1px solid var(--glass-border); color: var(--text); font: 600 13.5px var(--font); }
+.pick-addr i { color: var(--sea); margin-top: 2px; }
 
 .form-save-space { height: 20px; }
 

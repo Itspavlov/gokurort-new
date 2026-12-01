@@ -465,9 +465,9 @@ function openAdForm(editId) {
             <div class="form-block">
                 <label class="field"><span>Название</span><textarea id="fmTitle" rows="1" maxlength="60" placeholder="Например: Студия у моря">${e(old ? old.title : '')}</textarea></label>
                 <label class="field"><span id="fmPriceLabel">Цена за сутки, ₽</span><input id="fmPrice" type="number" inputmode="numeric" min="0" value="${old ? old.priceNum : ''}" placeholder="2500"></label>
-                <label class="field addr-field"><span>Посёлок, улица, дом</span><textarea id="fmAddr" rows="1" maxlength="100" placeholder="Начните вводить: Колхозная 5">${e(old ? old.location : '')}</textarea><div class="addr-sug" id="fmAddrSug" hidden></div></label>
+                <label class="field addr-field"><span>Посёлок, улица, дом</span><textarea id="fmAddr" rows="1" maxlength="100" placeholder="Улица и дом">${e(old ? old.location : 'Архипо-Осиповка, ')}</textarea><div class="addr-sug" id="fmAddrSug" hidden></div></label>
                 <div class="addr-tools"><button type="button" class="ghost-btn small" id="fmMapPick"><i class="fas fa-map-location-dot"></i> Указать точку на карте</button><span class="pick-dist" id="pickDist"></span></div>
-                <small class="form-hint">Начните вводить адрес — появятся варианты, выберите свой. Метку на карте можно поправить пальцем.</small>
+                <small class="form-hint">Начните вводить адрес — появятся варианты, выберите свой.</small>
                 <label class="field"><span>Описание</span><textarea id="fmDesc" rows="4" maxlength="800" placeholder="Что есть в жилье, чем оно удобно">${e(old ? old.description : '')}</textarea></label>
                 <label class="field"><span id="fmRoomsLabel">Комнаты и площадь</span><textarea id="fmRooms" rows="1" maxlength="40" placeholder="1 комната · 32 м²">${e(f.rooms || '')}</textarea></label>
             </div>
@@ -615,7 +615,7 @@ function wireAdForm(screen) {
     };
     const askSug = () => {
         const q = (addrEl && addrEl.value || '').trim();
-        if (q.length < 3) { hideSug(); return; }
+        if (addrBody(q).length < 3) { hideSug(); return; }   // «Архипо-Осиповка, » стоит по умолчанию — его за ввод не считаем
         const my = ++sugSeq;
         fetch(SERVER_URL + '/api/geocode?n=5&q=' + encodeURIComponent(q))
             .then((r) => r.json())
@@ -652,7 +652,7 @@ function wireAdForm(screen) {
     // адрес вписали и ушли из поля (или нажали Enter) — ставим метку сами, если человек не выбрал вариант
     if (addrEl) addrEl.addEventListener('change', () => {
         const typed = addrEl.value.trim();
-        if (typed.length < 3) return;
+        if (addrBody(typed).length < 3) return;
         geocodeOne(typed).then((r) => { if (r) applyAddrPoint(addrFull(r.name), [r.lat, r.lng], true); });
     });
     updatePickDist();
@@ -690,19 +690,34 @@ function addrFull(name) {
 }
 
 // ---------- ТОЧКА НА КАРТЕ ПО АДРЕСУ ----------
-// Открывается карта на весь экран с меткой выбранного адреса: метку можно перетащить или поставить тапом,
-// подтверждение — кнопка «Выбрать». После подтверждения адрес остаётся в поле ввода.
+// Открывается карта на весь экран с меткой выбранного адреса. Метку можно перетащить или поставить тапом —
+// над кнопкой «Выбрать» сразу показывается адрес под меткой (обратный геокодер на нашем сервере).
+// «Выбрать» вписывает этот адрес в поле.
 function openAddressPicker(name, coords) {
     const start = Array.isArray(coords) && coords.length === 2 ? coords.slice() : MAP_DEFAULT.slice();
-    let picked = start.slice();
+    let picked = start.slice(), pickedName = String(name || ''), addrSpan = null, revTimer = 0, revSeq = 0;
+    const showAddr = (raw) => {
+        pickedName = String(raw || '');
+        if (addrSpan) addrSpan.textContent = addrFull(pickedName) || 'Точка на карте';
+    };
+    // метку сдвинули — спрашиваем адрес под ней (с паузой, чтобы не дёргать геокодер на каждый пиксель)
+    const askReverse = () => {
+        clearTimeout(revTimer);
+        revTimer = setTimeout(() => {
+            const my = ++revSeq;
+            reverseGeocode(picked).then((n) => { if (my === revSeq && n) showAddr(n); });
+        }, 450);
+    };
     openPointMap({
-        title: 'Точка на карте', place: name || 'Перетащите метку туда, где стоит дом', coords: start, pin: 'home', draggable: true,
-        onMove: (c) => { picked = c; },
-        panel: `<button type="button" class="primary-btn wide-btn" id="pickOk"><i class="fas fa-check"></i> Выбрать</button>
-            <small class="pick-note">Перетащите метку или нажмите на карту, чтобы поставить её точнее.</small>`,
+        title: 'Точка на карте', coords: start, pin: 'home', draggable: true,
+        onMove: (c) => { picked = c; askReverse(); },
+        panel: `<p class="pick-addr" id="pickAddr"><i class="fas fa-location-dot"></i><span>${escapeHtml(addrFull(pickedName) || 'Точка на карте')}</span></p>
+            <button type="button" class="primary-btn wide-btn" id="pickOk"><i class="fas fa-check"></i> Выбрать</button>
+            <small class="pick-note">Перетащите метку или нажмите на карту — адрес появится над кнопкой.</small>`,
         init: (panel) => {
+            addrSpan = panel.querySelector('#pickAddr span');
             const ok = panel.querySelector('#pickOk');
-            if (ok) ok.onclick = () => { closePointMap(); applyAddrPoint(name, picked); };
+            if (ok) ok.onclick = () => { closePointMap(); applyAddrPoint(addrFull(pickedName), picked); };
         }
     });
 }
@@ -716,6 +731,20 @@ function applyAddrPoint(name, coords, keepText) {
     if (addr && name && !keepText) { addr.value = name; if (typeof autoGrowField === 'function') autoGrowField(addr); }
     updatePickDist();
     showToast('Точка выбрана · до моря ' + fmtDist(distMeters(formState.coords, formState.beach)));
+}
+
+// Адрес без уже вписанного посёлка: «Архипо-Осиповка, » стоит по умолчанию, его за ввод не считаем
+function addrBody(q) {
+    return String(q || '').replace(/^\s*архипо[-\s]?осиповка\s*,?\s*/i, '').trim();
+}
+
+// Адрес по точке (обратный геокодер на нашем сервере): метку двигают — под ней меняется адрес
+function reverseGeocode(coords) {
+    if (!Array.isArray(coords) || coords.length !== 2) return Promise.resolve(null);
+    return fetch(SERVER_URL + '/api/geocode/reverse?lat=' + encodeURIComponent(coords[0]) + '&lng=' + encodeURIComponent(coords[1]))
+        .then((r) => r.json())
+        .then((d) => (d && d.ok && d.name ? String(d.name) : null))
+        .catch(() => null);
 }
 
 // Один адрес по строке: когда человек написал адрес, но не выбрал подсказку
