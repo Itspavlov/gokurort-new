@@ -184,7 +184,14 @@ let remoteAds = [];
 function getAllAds() {
     const base = typeof HOUSING_ADS !== 'undefined' ? HOUSING_ADS : [];
     const all = [...remoteAds, ...getMyAds(), ...base];
-    all.forEach(a => { if (a && Array.isArray(a.coords)) a.beach = SEA_POINT.slice(); });   // море у всех одно
+    // море у всех одно; «Как заселиться» и «Правила» больше не спрашиваются в форме — не показываем их и у старых карточек
+    all.forEach(a => {
+        if (!a) return;
+        if (Array.isArray(a.coords)) a.beach = SEA_POINT.slice();
+        if (Array.isArray(a.rules) && a.rules.length) a.rules = [];
+        if (Array.isArray(a.terms) && a.terms.some(x => x && x.l === 'Как заселиться')) a.terms = a.terms.filter(x => !(x && x.l === 'Как заселиться'));
+        if (a.form && typeof a.form === 'object') { if ('how' in a.form) delete a.form.how; if ('rules' in a.form) delete a.form.rules; }
+    });
     return all;
 }
 
