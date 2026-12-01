@@ -77,7 +77,12 @@ function paintUserProfile() {
     if (!el || !pv) return;
     const e = escapeHtml, d = pv.data, u = d.user;
     const color = u.color || (typeof dmColor === 'function' ? dmColor(u.name) : '#E8643F');
-    const avatar = u.avatar ? `<img src="${e(u.avatar)}" alt="">` : e(Array.from(u.name || '?')[0] || '?');
+    // сервер присылает номер готовой аватарки (av12), а не путь: превращаем его в адрес файла.
+    // Раньше номер подставлялся прямо в src, картинка не находилась — и в профиле был пустой кружок.
+    const rawAv = String(u.avatar || '');
+    const avById = typeof avatarUrl === 'function' ? avatarUrl(rawAv) : '';
+    const avUrl = avById || (/^(https?:|data:|\/|avatars\/)/.test(rawAv) ? rawAv : '');
+    const avatar = avUrl ? `<img src="${e(avUrl)}" alt="">` : e(Array.from(u.name || '?')[0] || '?');
     const rate = d.count
         ? `<button type="button" class="up-rate up-rate-btn${pv.tab === 'rev' ? ' on' : ''}" data-a="tab" data-t="rev" aria-label="Открыть отзывы"><span class="rv-big">${rateFmt(d.rating)}</span><span class="rv-stars">${starsHTML(d.rating)}</span><span class="rv-n">${d.count} ${ratingWord(d.count)}</span><i class="fas fa-chevron-right up-rate-go"></i></button>`
         : `<button type="button" class="up-rate up-rate-btn${pv.tab === 'rev' ? ' on' : ''}" data-a="tab" data-t="rev" aria-label="Открыть отзывы"><span class="rv-n">Пока без отзывов</span><i class="fas fa-chevron-right up-rate-go"></i></button>`;

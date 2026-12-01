@@ -203,7 +203,11 @@ function openPointMap(o) {
         if (ptMapToken !== token || !view.isConnected) { map.destroy(); return; }
         ptMapInst = map; mapRef = map;
         const icon = { home: ['pin-home', 'fa-home'], flag: ['pin-meet', 'fa-flag'], ship: ['pin-meet', 'fa-ship'] }[o.pin || 'flag'] || ['pin-meet', 'fa-flag'];
-        map.addMarker({ coords: o.coords, html: mapPin(icon[0], icon[1]), size: [40, 40] });
+        const move = typeof o.onMove === 'function' ? o.onMove : null;
+        // o.draggable: метку можно перетащить пальцем или поставить тапом по карте (так выбирают точку дома по адресу)
+        const mainMark = map.addMarker({ coords: o.coords, html: mapPin(icon[0], icon[1]), size: [40, 40],
+            draggable: !!o.draggable, onDrag: o.draggable && move ? (c) => move(c) : undefined });
+        if (o.draggable && move) map.onClick((c) => { mainMark.setCoords(c); move(c); });
         (o.markers || []).forEach(m => map.addMarker({ coords: m.coords, html: m.html, size: [40, 40] }));
         applyLandmark();
         if (typeof o.init === 'function') o.init(panel, () => map);

@@ -401,8 +401,6 @@ function fmtAgo(ts) {
 // ФОРМА «ДОБАВИТЬ / ИЗМЕНИТЬ ЖИЛЬЁ»
 // ============================================
 let formState = null;
-let pickMap = null;
-let pickMarkers = {};
 let formCal = null;
 
 function openAdForm(editId) {
@@ -454,20 +452,22 @@ function openAdForm(editId) {
 
             <div class="seg" id="fmType">
                 <button type="button" data-type="daily" class="${formState.term === 'daily' ? 'on' : ''}">Сдаю посуточно</button>
-                <button type="button" data-type="long" class="${formState.term === 'long' ? 'on' : ''}">Сдаю на длительный срок</button>
+                <button type="button" data-type="long" class="${formState.term === 'long' ? 'on' : ''}">Длительный срок</button>
             </div>
 
             <div class="form-block">
                 <div class="form-h">Фото</div>
                 <div class="photo-grid" id="fmPhotos"></div>
                 <input type="file" id="fmFile" accept="image/*" multiple hidden>
-                <div class="form-hint">До 6 фото. Первое станет обложкой.</div>
+                <div class="form-hint">До 6 фото. Первое — обложка: перетащите фото или нажмите звёздочку, чтобы выбрать главное.</div>
             </div>
 
             <div class="form-block">
                 <label class="field"><span>Название</span><textarea id="fmTitle" rows="1" maxlength="60" placeholder="Например: Студия у моря">${e(old ? old.title : '')}</textarea></label>
                 <label class="field"><span id="fmPriceLabel">Цена за сутки, ₽</span><input id="fmPrice" type="number" inputmode="numeric" min="0" value="${old ? old.priceNum : ''}" placeholder="2500"></label>
-                <label class="field"><span>Посёлок, улица, дом</span><textarea id="fmAddr" rows="1" maxlength="100" placeholder="Архипо-Осиповка, ул. Горная, 12">${e(old ? old.location : 'Архипо-Осиповка, ')}</textarea><small class="form-hint">Начните с посёлка или города — по нему объявление находят те, кто ищет жильё.</small></label>
+                <label class="field addr-field"><span>Посёлок, улица, дом</span><textarea id="fmAddr" rows="1" maxlength="100" placeholder="Начните вводить: Колхозная 5">${e(old ? old.location : '')}</textarea><div class="addr-sug" id="fmAddrSug" hidden></div></label>
+                <div class="addr-tools"><button type="button" class="ghost-btn small" id="fmMapPick"><i class="fas fa-map-location-dot"></i> Указать точку на карте</button><span class="pick-dist" id="pickDist"></span></div>
+                <small class="form-hint">Начните вводить адрес — появятся варианты, выберите свой. Метку на карте можно поправить пальцем.</small>
                 <label class="field"><span>Описание</span><textarea id="fmDesc" rows="4" maxlength="800" placeholder="Что есть в жилье, чем оно удобно">${e(old ? old.description : '')}</textarea></label>
                 <label class="field"><span id="fmRoomsLabel">Комнаты и площадь</span><textarea id="fmRooms" rows="1" maxlength="40" placeholder="1 комната · 32 м²">${e(f.rooms || '')}</textarea></label>
             </div>
@@ -486,19 +486,6 @@ function openAdForm(editId) {
                     <label class="field"><span>Выезд до</span><input id="fmOut" type="time" value="${e(f.out || '12:00')}"></label>
                 </div>
                 <label class="field"><span>Залог</span><textarea id="fmDeposit" rows="1" maxlength="60" placeholder="2000 ₽ или «не нужен»">${e(f.deposit || '')}</textarea></label>
-                <label class="field"><span>Как заселиться</span><textarea id="fmHow" rows="1" maxlength="120" placeholder="Встречу лично, ключ в боксе…">${e(f.how || '')}</textarea></label>
-                <label class="field"><span>Правила (каждое с новой строки)</span><textarea id="fmRules" rows="3" maxlength="400" placeholder="Без вечеринок&#10;Можно с детьми">${e(f.rules || '')}</textarea></label>
-            </div>
-
-            <div class="form-block">
-                <div class="form-h">Где находится</div>
-                <div class="listing-map pick-map" id="pickMap"></div>
-                <div class="pick-bar">
-                    <div class="pick-dist" id="pickDist"></div>
-                    <button type="button" class="ghost-btn small" id="fmFind"><i class="fas fa-magnifying-glass-location"></i> По адресу</button>
-                    <button type="button" class="ghost-btn small" id="fmLocate"><i class="fas fa-crosshairs"></i> Я здесь</button>
-                </div>
-                <div class="form-hint">Нажмите «По адресу» или перетащите метку жилья туда, где дом стоит на самом деле. Расстояние до моря и маршрут пешком и на машине посчитаются сами.</div>
             </div>
 
             <div class="form-block only-rent">
@@ -522,7 +509,6 @@ function openAdForm(editId) {
     applyFormType(screen);
     renderFormPhotos();
     formCal = buildCalendar(document.getElementById('fmCal'), { busy: formState.busy, edit: true });
-    setTimeout(initPickMap, 80);
     setTimeout(hostFormTip, 700);
 }
 
@@ -577,37 +563,83 @@ function wireAdForm(screen) {
     };
 
     screen.querySelector('#fmPhotos').onclick = (ev) => {
+        const cover = ev.target.closest('[data-cover]');
+        if (cover) { movePhoto(Number(cover.dataset.cover), 0); return; }   // звёздочка: фото становится главным
         const del = ev.target.closest('[data-del]');
         if (del) { formState.photos.splice(Number(del.dataset.del), 1); renderFormPhotos(); return; }
         if (ev.target.closest('.photo-add')) file.click();
     };
 
-    // метка по адресу: кнопкой, а новое объявление ещё и само, когда адрес вписан и метку никто не трогал
-    const findByAddr = async (auto) => {
-        const addr = (screen.querySelector('#fmAddr') || {}).value || '';
-        if (auto && (formState.pinTouched || addr.trim().length < 6)) return;
-        const c = await YM.geocode(addr);
-        if (!document.getElementById('pickMap')) return;
-        if (!c) { if (!auto) showToast('Адрес не нашёлся. Поставьте метку на карте вручную.'); return; }
-        if (auto && formState.pinTouched) return;
-        setPickPoint('home', c);
-        if (pickMap) pickMap.fitBounds([c, formState.beach], { padding: 50, maxZoom: 16, animate: true });
-        showToast(auto ? 'Поставили метку по адресу. Проверьте, что дом там.' : 'Метка поставлена по адресу');
-    };
-    screen.querySelector('#fmFind').onclick = () => { formState.pinTouched = false; findByAddr(false); };
-    screen.querySelector('#fmAddr').addEventListener('change', () => findByAddr(true));
+    // перетаскивание фото мышью: бросили на другое место — порядок поменялся (на телефоне для этого звёздочка)
+    const photoGrid = screen.querySelector('#fmPhotos');
+    let dragFrom = -1;
+    photoGrid.addEventListener('dragstart', (ev) => {
+        const tile = ev.target.closest('[data-i]');
+        if (!tile) return;
+        dragFrom = Number(tile.dataset.i);
+        tile.classList.add('dragging');
+        if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(dragFrom)); }
+    });
+    photoGrid.addEventListener('dragend', () => {
+        dragFrom = -1;
+        photoGrid.querySelectorAll('.dragging, .drag-over').forEach((x) => x.classList.remove('dragging', 'drag-over'));
+    });
+    photoGrid.addEventListener('dragover', (ev) => {
+        const tile = ev.target.closest('[data-i]');
+        if (!tile || dragFrom < 0) return;
+        ev.preventDefault();
+        photoGrid.querySelectorAll('.drag-over').forEach((x) => { if (x !== tile) x.classList.remove('drag-over'); });
+        tile.classList.add('drag-over');
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+    });
+    photoGrid.addEventListener('drop', (ev) => {
+        const tile = ev.target.closest('[data-i]');
+        if (!tile || dragFrom < 0) return;
+        ev.preventDefault();
+        const from = dragFrom;
+        dragFrom = -1;
+        movePhoto(from, Number(tile.dataset.i));
+    });
 
-    screen.querySelector('#fmLocate').onclick = () => {
-        if (!navigator.geolocation) { showToast('Геолокация недоступна'); return; }
-        navigator.geolocation.getCurrentPosition(
-            (pos) => {
-                formState.pinTouched = true;
-                setPickPoint('home', [pos.coords.latitude, pos.coords.longitude]);
-                if (pickMap) pickMap.setView(formState.coords, 16);
-            },
-            () => showToast('Не удалось определить место. Поставьте метку на карте.')
-        );
+    // Адрес: при вводе показываем варианты от геокодера (ключ и запрос — на нашем сервере).
+    // Выбрали вариант — открывается карта с меткой: подтвердить кнопкой «Выбрать» или перетащить метку.
+    const addrEl = screen.querySelector('#fmAddr'), sugBox = screen.querySelector('#fmAddrSug');
+    let sugTimer = 0, sugSeq = 0, sugList = [];
+    const hideSug = () => { if (!sugBox) return; sugBox.hidden = true; sugBox.innerHTML = ''; };
+    const paintSug = (list) => {
+        sugList = list;
+        if (!sugBox) return;
+        if (!list.length) { hideSug(); return; }
+        sugBox.innerHTML = list.map((r, i) => `<button type="button" data-sug="${i}"><i class="fas fa-location-dot"></i><span>${escapeHtml(addrFull(r.name))}</span></button>`).join('');
+        sugBox.hidden = false;
     };
+    const askSug = () => {
+        const q = (addrEl && addrEl.value || '').trim();
+        if (q.length < 3) { hideSug(); return; }
+        const my = ++sugSeq;
+        fetch(SERVER_URL + '/api/geocode?n=5&q=' + encodeURIComponent(q))
+            .then((r) => r.json())
+            .then((d) => { if (my !== sugSeq) return; paintSug(d && d.ok && Array.isArray(d.results) ? d.results : []); })
+            .catch(() => { if (my === sugSeq) hideSug(); });
+    };
+    let sugHold = false;
+    if (sugBox) sugBox.addEventListener('pointerdown', () => { sugHold = true; }, true);
+    if (addrEl) {
+        addrEl.addEventListener('input', () => { clearTimeout(sugTimer); sugTimer = setTimeout(askSug, 350); });
+        // палец сначала уводит фокус с поля, а потом приходит нажатие по варианту: не прячем список раньше времени
+        addrEl.addEventListener('blur', () => setTimeout(() => { if (!sugHold) hideSug(); sugHold = false; }, 300));
+    }
+    if (sugBox) sugBox.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-sug]');
+        if (!b) return;
+        const r = sugList[Number(b.dataset.sug)];
+        if (!r) return;
+        hideSug();
+        openAddressPicker(addrFull(r.name), [r.lat, r.lng]);
+    });
+    const mapPickBtn = screen.querySelector('#fmMapPick');
+    if (mapPickBtn) mapPickBtn.onclick = () => openAddressPicker((addrEl && addrEl.value || '').trim(), formState.coords);
+    updatePickDist();
 
     screen.querySelector('#fmSave').onclick = saveAdForm;
 }
@@ -616,38 +648,58 @@ function renderFormPhotos() {
     const grid = document.getElementById('fmPhotos');
     if (!grid) return;
     grid.innerHTML = formState.photos.map((src, i) => `
-        <div class="photo-tile ${i === 0 ? 'cover' : ''}">
-            <img src="${src}" alt="">
+        <div class="photo-tile ${i === 0 ? 'cover' : ''}" draggable="true" data-i="${i}">
+            <img src="${src}" alt="${i === 0 ? 'Главное фото' : ''}">
+            ${i === 0 ? '' : `<button type="button" class="photo-cover-set" data-cover="${i}" aria-label="Сделать главным" title="Сделать главным"><i class="fas fa-star"></i></button>`}
             <button type="button" data-del="${i}" aria-label="Убрать фото"><i class="fas fa-xmark"></i></button>
         </div>`).join('') +
         (formState.photos.length < 6 ? '<button type="button" class="photo-add"><i class="fas fa-camera"></i><span>Добавить</span></button>' : '');
 }
 
-// ---------- КАРТА ДЛЯ ВЫБОРА МЕСТА ----------
-function initPickMap() {
-    const el = document.getElementById('pickMap');
-    if (!el) return;
-    updatePickDist();
-    YM.open(el, { center: formState.coords, zoom: 15, zoomControl: true }).then((map) => {
-        if (!map) return;
-        if (!document.getElementById('pickMap')) { map.destroy(); return; }
-        if (pickMap) pickMap.destroy();
-        pickMap = map;
-        const pin = (cls, icon) => `<div class="map-pin ${cls}"><i class="fas ${icon}"></i></div>`;
-        pickMarkers.home = map.addMarker({ coords: formState.coords, html: pin('pin-home', 'fa-home'), size: [40, 40], draggable: true,
-            onDrag: (c) => { formState.coords = c; formState.pinTouched = true; updatePickDist(); } });
-        pickMarkers.sea = map.addMarker({ coords: SEA_POINT, html: pin('pin-sea', 'fa-umbrella-beach'), size: [40, 40] });
-        map.onClick((c) => { formState.pinTouched = true; setPickPoint('home', c); });
-        map.fitBounds([formState.coords, formState.beach], { padding: 50, maxZoom: 16, animate: false });
-        setTimeout(() => map.invalidate(), 250);
+// Фото можно перетащить мышью, а на телефоне — нажать звёздочку. Главное фото всегда первое: оно идёт в обложку.
+function movePhoto(from, to) {
+    const n = formState.photos.length;
+    if (!(from >= 0 && from < n) || !(to >= 0 && to < n) || from === to) return;
+    const [p] = formState.photos.splice(from, 1);
+    formState.photos.splice(to, 0, p);
+    renderFormPhotos();
+    showToast(to === 0 ? 'Это фото теперь главное' : 'Порядок фото изменён');
+}
+
+// Адрес для человека: если в названии из геокодера нет посёлка, подставляем свой
+function addrFull(name) {
+    const t = String(name || '').trim();
+    if (!t) return '';
+    return /архипо|осипов|адлер|анап|геленджик|джубга|туапсе|новороссийск|сочи|крым/i.test(t) ? t : 'Архипо-Осиповка, ' + t;
+}
+
+// ---------- ТОЧКА НА КАРТЕ ПО АДРЕСУ ----------
+// Открывается карта на весь экран с меткой выбранного адреса: метку можно перетащить или поставить тапом,
+// подтверждение — кнопка «Выбрать». После подтверждения адрес остаётся в поле ввода.
+function openAddressPicker(name, coords) {
+    const start = Array.isArray(coords) && coords.length === 2 ? coords.slice() : MAP_DEFAULT.slice();
+    let picked = start.slice();
+    openPointMap({
+        title: 'Точка на карте', place: name || 'Перетащите метку туда, где стоит дом', coords: start, pin: 'home', draggable: true,
+        onMove: (c) => { picked = c; },
+        panel: `<button type="button" class="primary-btn wide-btn" id="pickOk"><i class="fas fa-check"></i> Выбрать</button>
+            <small class="pick-note">Перетащите метку или нажмите на карту, чтобы поставить её точнее.</small>`,
+        init: (panel) => {
+            const ok = panel.querySelector('#pickOk');
+            if (ok) ok.onclick = () => { closePointMap(); applyAddrPoint(name, picked); };
+        }
     });
 }
 
-function setPickPoint(which, latlng) {
-    formState.coords = latlng;
-    const marker = pickMarkers.home;
-    if (marker) marker.setCoords(latlng);
+function applyAddrPoint(name, coords) {
+    if (!Array.isArray(coords) || coords.length !== 2) return;
+    const round5 = (n) => Math.round(n * 1e5) / 1e5;
+    formState.coords = [round5(coords[0]), round5(coords[1])];   // [широта, долгота]
+    formState.pinTouched = true;
+    const addr = document.getElementById('fmAddr');
+    if (addr && name) { addr.value = name; if (typeof autoGrowField === 'function') autoGrowField(addr); }
     updatePickDist();
+    showToast('Точка выбрана · до моря ' + fmtDist(distMeters(formState.coords, formState.beach)));
 }
 
 function updatePickDist() {
@@ -670,8 +722,7 @@ function saveAdForm() {
     const guests = val('fmGuests');
     const rooms = val('fmRooms');
     const from = val('fmIn'), out = val('fmOut');
-    const deposit = val('fmDeposit'), how = val('fmHow');
-    const rulesText = document.getElementById('fmRules') ? document.getElementById('fmRules').value : '';
+    const deposit = val('fmDeposit');
 
     const facts = [];
     if (!sale && guests) facts.push({ i: 'fa-users', t: 'до ' + guests + ' гостей' });
@@ -682,7 +733,6 @@ function saveAdForm() {
         if (from) terms.push({ i: 'fa-door-open', l: 'Заезд', v: 'с ' + from });
         if (out) terms.push({ i: 'fa-door-closed', l: 'Выезд', v: 'до ' + out });
         if (deposit) terms.push({ i: 'fa-shield-halved', l: 'Залог', v: deposit });
-        if (how) terms.push({ i: 'fa-key', l: 'Как заселиться', v: how });
     }
 
     const now = new Date();
@@ -707,11 +757,11 @@ function saveAdForm() {
         facts,
         amenities: [...formState.amenities],
         terms,
-        rules: rulesText.split('\n').map(s => s.trim()).filter(Boolean),
+        rules: [],
         coords: formState.coords.slice(),
         beach: formState.beach.slice(),
         busy: sale ? [] : [...formState.busy].sort(),
-        form: { rooms, guests, from, out, deposit, how, rules: rulesText }
+        form: { rooms, guests, from, out, deposit }
     };
 
     // объявление публикуется на сервере: так его увидят все
@@ -739,8 +789,6 @@ function saveAdForm() {
 }
 
 function closeAdForm() {
-    if (pickMap) { pickMap.destroy(); pickMap = null; }
-    pickMarkers = {};
     formCal = null;
     const screen = document.getElementById('form-screen');
     if (screen) { screen.style.display = 'none'; screen.innerHTML = ''; }

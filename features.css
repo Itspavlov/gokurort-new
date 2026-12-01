@@ -634,6 +634,25 @@
 .pick-dist i { color: var(--sea); margin-right: 4px; }
 .pick-dist b { color: var(--text); }
 
+/* фото в форме: главное выбирают звёздочкой (телефон) или перетаскиванием (мышь) */
+.photo-tile[draggable="true"] { cursor: grab; }
+.photo-tile.dragging { opacity: .45; }
+.photo-tile.drag-over { outline: 2px dashed var(--sun-1, #FFC15C); outline-offset: -3px; }
+.photo-tile .photo-cover-set { left: 6px; right: auto; color: var(--sun-2, #FFB35C); }
+.photo-tile .photo-cover-set i { font-size: 12px; }
+
+/* подсказки адреса при вводе: список вариантов прямо под полем */
+.addr-field { position: relative; }
+.addr-sug { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40; padding: 4px; border-radius: 16px;
+    background: var(--bg); border: 1px solid var(--glass-border); box-shadow: 0 14px 34px rgba(0, 0, 0, .35); max-height: 46vh; overflow-y: auto; }
+.addr-sug[hidden] { display: none; }
+.addr-sug button { display: flex; gap: 9px; align-items: flex-start; width: 100%; padding: 10px 12px; border: 0; border-radius: 11px;
+    background: transparent; color: var(--text); font: 600 13.5px var(--font); text-align: left; cursor: pointer; }
+.addr-sug button i { color: var(--sea); margin-top: 2px; }
+.addr-sug button:active { background: var(--glass); }
+.addr-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -6px 0 10px; }
+.pick-note { display: block; color: var(--text-secondary); font-size: 12.5px; text-align: center; }
+
 .form-save-space { height: 20px; }
 
 @media (max-width: 380px) {
