@@ -1103,6 +1103,11 @@ function recentMapGesture() { const t = Date.now(); return t - touchGuard.multiA
 
 (function fastBackButton() {
     let lastFire = 0, synthetic = false;
+    // «Клик-призрак»: кнопка «назад»/«закрыть» срабатывает ещё на касании, экран исчезает, а браузер всё равно
+    // присылает клик — но уже по тому, что оказалось под пальцем. В карточке жилья под крестиком карты лежит имя
+    // хозяина, и вместо возврата к объявлению открывался чужой профиль. Помним жест и гасим именно этот клик:
+    // та же точка, вскоре после отпускания пальца.
+    let ghost = null;   // { id, up, x, y } — id нажатого пальца (null — уже отпустили), up — когда отпустили
     document.addEventListener('pointerdown', (ev) => {
         if (ev.button > 0) return;
         const btn = ev.target.closest && ev.target.closest('.chat-back-btn');
@@ -1112,6 +1117,7 @@ function recentMapGesture() { const t = Date.now(); return t - touchGuard.multiA
         synthetic = true;
         const t0 = performance.now(), wait = Math.round(t0 - ev.timeStamp);   // сколько касание ждало, пока страница освободится
         try { btn.click(); } finally { synthetic = false; }
+        ghost = { id: ev.pointerId, up: 0, x: ev.clientX, y: ev.clientY };
         const js = Math.round(performance.now() - t0);
         // диагностика: адрес с ?perf=1 (или localStorage yy-perf=1) показывает, где теряется время
         let on = false;
@@ -1121,10 +1127,18 @@ function recentMapGesture() { const t = Date.now(); return t - touchGuard.multiA
             if (typeof showToast === 'function') showToast('Назад: касание ждало ' + wait + ' мс, скрипт ' + js + ' мс, экран сменился за ' + ms + ' мс');
         }));
     }, true);
+    // отпускание считаем в момент, когда палец ушёл: при долгом нажатии клик приходит заметно позже касания
+    const released = (ev) => { if (ghost && ghost.id !== null && ev.pointerId === ghost.id) { ghost.id = null; ghost.up = Date.now(); } };
+    document.addEventListener('pointerup', released, { capture: true, passive: true });
+    document.addEventListener('pointercancel', released, { capture: true, passive: true });
     document.addEventListener('click', (ev) => {
+        if (synthetic) return;
         const btn = ev.target.closest && ev.target.closest('.chat-back-btn');
-        if (!btn || synthetic) return;
+        const ghostClick = ghost && ghost.id === null && Date.now() - ghost.up < 800
+            && Math.abs(ev.clientX - ghost.x) <= 8 && Math.abs(ev.clientY - ghost.y) <= 8;
+        if (!btn && !ghostClick) return;
         if (recentMapGesture()) { ev.stopPropagation(); ev.preventDefault(); return; }
+        if (ghostClick) { ev.stopImmediatePropagation(); ev.preventDefault(); ghost = null; return; }
         if (Date.now() - lastFire < 900) { ev.stopPropagation(); ev.preventDefault(); }
     }, true);
 })();
