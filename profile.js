@@ -638,7 +638,23 @@ function wireAdForm(screen) {
         openAddressPicker(addrFull(r.name), [r.lat, r.lng]);
     });
     const mapPickBtn = screen.querySelector('#fmMapPick');
-    if (mapPickBtn) mapPickBtn.onclick = () => openAddressPicker((addrEl && addrEl.value || '').trim(), formState.coords);
+    if (mapPickBtn) mapPickBtn.onclick = () => {
+        const typed = (addrEl && addrEl.value || '').trim();
+        if (!typed) { openAddressPicker('', formState.coords); return; }
+        // сначала ищем написанный адрес: иначе карта откроется на центре посёлка и человек подумает, что это его адрес
+        mapPickBtn.disabled = true;
+        geocodeOne(typed).then((r) => {
+            mapPickBtn.disabled = false;
+            if (r) openAddressPicker(addrFull(r.name), [r.lat, r.lng]);
+            else { showToast('Адрес не нашёлся — поставьте метку на карте вручную'); openAddressPicker(typed, formState.coords); }
+        });
+    };
+    // адрес вписали и ушли из поля (или нажали Enter) — ставим метку сами, если человек не выбрал вариант
+    if (addrEl) addrEl.addEventListener('change', () => {
+        const typed = addrEl.value.trim();
+        if (typed.length < 3) return;
+        geocodeOne(typed).then((r) => { if (r) applyAddrPoint(addrFull(r.name), [r.lat, r.lng], true); });
+    });
     updatePickDist();
 
     screen.querySelector('#fmSave').onclick = saveAdForm;
@@ -691,20 +707,31 @@ function openAddressPicker(name, coords) {
     });
 }
 
-function applyAddrPoint(name, coords) {
+function applyAddrPoint(name, coords, keepText) {
     if (!Array.isArray(coords) || coords.length !== 2) return;
     const round5 = (n) => Math.round(n * 1e5) / 1e5;
     formState.coords = [round5(coords[0]), round5(coords[1])];   // [широта, долгота]
     formState.pinTouched = true;
     const addr = document.getElementById('fmAddr');
-    if (addr && name) { addr.value = name; if (typeof autoGrowField === 'function') autoGrowField(addr); }
+    if (addr && name && !keepText) { addr.value = name; if (typeof autoGrowField === 'function') autoGrowField(addr); }
     updatePickDist();
     showToast('Точка выбрана · до моря ' + fmtDist(distMeters(formState.coords, formState.beach)));
+}
+
+// Один адрес по строке: когда человек написал адрес, но не выбрал подсказку
+function geocodeOne(q) {
+    const text = String(q || '').trim();
+    if (text.length < 3) return Promise.resolve(null);
+    return fetch(SERVER_URL + '/api/geocode?q=' + encodeURIComponent(text))
+        .then((r) => r.json())
+        .then((d) => (d && d.ok && typeof d.lat === 'number' ? { lat: d.lat, lng: d.lng, name: d.name } : null))
+        .catch(() => null);
 }
 
 function updatePickDist() {
     const box = document.getElementById('pickDist');
     if (!box) return;
+    if (!formState.pinTouched) { box.innerHTML = '<i class="fas fa-map-pin"></i> Точка не отмечена'; return; }
     const m = distMeters(formState.coords, formState.beach);
     box.innerHTML = `<i class="fas fa-umbrella-beach"></i> До моря <b>${fmtDist(m)}</b> · ≈ ${walkMinutes(m)} мин пешком`;
 }
