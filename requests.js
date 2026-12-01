@@ -254,7 +254,8 @@ function reqCardHTML(r, opts = {}) {
         r.dateFrom ? `<span><i class="fas fa-calendar"></i>${fmtShortDate(r.dateFrom)}${r.dateTo ? '–' + fmtShortDate(r.dateTo) : ''}</span>` : '',
         r.guests ? `<span><i class="fas fa-user-group"></i>${r.guests} ${plural(r.guests, 'гость', 'гостя', 'гостей')}</span>` : '',
         r.budget ? `<span><i class="fas fa-ruble-sign"></i>до ${Number(r.budget).toLocaleString('ru-RU')} ₽/сутки</span>` : '',
-        r.pets ? `<span><i class="fas fa-paw"></i>с животными</span>` : ''
+        r.pets ? `<span><i class="fas fa-paw"></i>с животными</span>` : '',
+        r.sea ? `<span><i class="fas fa-umbrella-beach"></i>до моря ${seaLabel(r.sea)}</span>` : ''
     ].join('');
     const st = r.status !== 'active' ? `<em class="req-status">${REQ_STATUS[r.status] || ''}</em>` : '';
     // отправить запрос в личную группу: знакомые с подходящим жильём смогут сразу предложить его
@@ -595,6 +596,10 @@ function onReqCardClick(ev) {
     }
 }
 
+// «До моря» в запросе: метры (0 — любое). Считает сервер по координатам объявления.
+const SEA_OPTS = [[0, 'Любое'], [100, 'до 100 м'], [500, 'до 500 м'], [1000, 'до 1 км'], [2000, 'до 2 км']];
+const seaLabel = (v) => (Number(v) >= 1000 ? Number(v) / 1000 + ' км' : Number(v) + ' м');
+
 // ---------- форма запроса ----------
 function openRequestSheet(edit) {
     if (edit && edit.id && !isHousingReq(edit)) { openCardSheet(edit.kind, edit); return; }
@@ -606,7 +611,9 @@ function openRequestSheet(edit) {
             <p class="seek-note"><i class="fas fa-circle-info"></i><span>${SEEK_TIP} Запрос живёт 14 дней.</span></p>
             <label class="field"><span>Что ищете</span><select id="rqCat">${catOpts}</select></label>
             <label class="field"><span>Город</span><textarea id="rqCity" rows="1" maxlength="60" placeholder="Например: Адлер">${e(r.city || (r.id ? '' : 'Архипо-Осиповка'))}</textarea></label>
-            <label class="field"><span>Район (необязательно)</span><textarea id="rqDistrict" rows="1" maxlength="60">${e(r.district || '')}</textarea></label>
+            <label class="field"><span>Район (необязательно)</span><textarea id="rqDistrict" rows="1" maxlength="60" placeholder="Например: ближе к морю">${e(r.district || '')}</textarea></label>
+            <div class="f-h">До моря</div>
+            <div class="chip-row" id="rqSea">${SEA_OPTS.map(([v, l]) => `<button type="button" class="chip chip-toggle ${(Number(r.sea) || 0) === v ? 'on' : ''}" data-sea="${v}">${l}</button>`).join('')}</div>
             <div class="rq-row"><label class="field"><span>Заезд</span><input id="rqFrom" type="date" min="${todayISO()}" value="${e(r.dateFrom || '')}"></label>
             <label class="field"><span>Выезд</span><input id="rqTo" type="date" min="${todayISO()}" value="${e(r.dateTo || '')}"></label></div>
             <div class="rq-row"><label class="field"><span>Гостей</span><input id="rqGuests" type="number" inputmode="numeric" min="1" max="30" value="${r.guests || ''}"></label>
@@ -623,6 +630,15 @@ function openRequestSheet(edit) {
             };
             label();
             const t = setInterval(() => { if (!document.body.contains(btn)) { clearInterval(t); return; } label(); }, 500);
+            // «до моря»: выбранный вариант запоминаем и отправляем на сервер
+            let sea = Number(r.sea) || 0;
+            const seaBox = el.querySelector('#rqSea');
+            if (seaBox) seaBox.addEventListener('click', (ev) => {
+                const b = ev.target.closest('[data-sea]');
+                if (!b) return;
+                sea = Number(b.dataset.sea) || 0;
+                seaBox.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
+            });
             let previewOk = false;
             btn.addEventListener('click', () => {
                 const v = (id) => el.querySelector(id).value.trim();
@@ -630,13 +646,13 @@ function openRequestSheet(edit) {
                 if (to && !from) { err.textContent = 'Укажите дату заезда'; return; }
                 if (from && to && to < from) { err.textContent = 'Выезд раньше заезда'; return; }
                 if (!reqEditing && !previewOk && typeof cardPreview === 'function') {
-                    cardPreview('request', { kind: 'seek', section: 'housing', category: v('#rqCat'), city: v('#rqCity'), district: v('#rqDistrict'), dateFrom: from, dateTo: to, guests: v('#rqGuests'), budget: v('#rqBudget'), pets: el.querySelector('#rqPets').checked, text: v('#rqText') }, () => { previewOk = true; btn.click(); });
+                    cardPreview('request', { kind: 'seek', section: 'housing', category: v('#rqCat'), city: v('#rqCity'), district: v('#rqDistrict'), dateFrom: from, dateTo: to, guests: v('#rqGuests'), budget: v('#rqBudget'), pets: el.querySelector('#rqPets').checked, sea, text: v('#rqText') }, () => { previewOk = true; btn.click(); });
                     return;
                 }
                 previewOk = false;
                 err.textContent = '';
                 btn.disabled = true;
-                const body = { category: v('#rqCat'), city: v('#rqCity'), district: v('#rqDistrict'), dateFrom: from, dateTo: to, guests: v('#rqGuests'), budget: v('#rqBudget'), pets: el.querySelector('#rqPets').checked, text: v('#rqText') };
+                const body = { category: v('#rqCat'), city: v('#rqCity'), district: v('#rqDistrict'), dateFrom: from, dateTo: to, guests: v('#rqGuests'), budget: v('#rqBudget'), pets: el.querySelector('#rqPets').checked, sea, text: v('#rqText') };
                 const url = reqEditing ? `${SERVER_URL}/api/requests/${encodeURIComponent(reqEditing.id)}` : `${SERVER_URL}/api/requests`;
                 fetch(url, { method: 'POST', headers: reqAuthHeaders(), body: JSON.stringify(body) }).then(async (x) => {
                     let d = null; try { d = await x.json(); } catch (_) {}
