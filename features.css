@@ -601,7 +601,16 @@
 .field textarea { resize: none; }
 .field input:focus, .field textarea:focus { border-color: rgba(255, 179, 92, 0.7); box-shadow: 0 0 0 4px rgba(255, 154, 92, 0.16); }
 
-.two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.two-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }   /* не влезло в две колонки — встанет в одну */
+/* поля в две колонки: любое поле может сжаться, иначе нативные даты наезжают на соседа */
+.field input, .field select, .field textarea { min-width: 0; max-width: 100%; }
+.field input[type="date"], .field input[type="time"], .field input[type="datetime-local"] {
+    width: 100%; min-width: 0; max-width: 100%; padding-left: 12px; padding-right: 8px;   /* у дат внутри свой календарь — оставляем место тексту */
+}
+/* iOS Safari иначе держит у поля даты собственную ширину и оно вылезает из колонки */
+@supports (-webkit-touch-callout: none) {
+    .field input[type="date"], .field input[type="time"], .field input[type="datetime-local"] { -webkit-appearance: none; appearance: none; }
+}
 
 .form-screen .form-top { display: flex; align-items: center; gap: 12px; padding: 12px 14px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
 .form-top-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: -0.4px; }
