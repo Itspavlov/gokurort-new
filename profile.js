@@ -465,8 +465,8 @@ function openAdForm(editId) {
             <div class="form-block">
                 <label class="field"><span>Название</span><textarea id="fmTitle" rows="1" maxlength="60" placeholder="Например: Студия у моря">${e(old ? old.title : '')}</textarea></label>
                 <label class="field"><span id="fmPriceLabel">Цена за сутки, ₽</span><input id="fmPrice" type="number" inputmode="numeric" min="0" value="${old ? old.priceNum : ''}" placeholder="2500"></label>
-                <label class="field addr-field"><span>Посёлок, улица, дом</span><textarea id="fmAddr" rows="1" maxlength="100" placeholder="Улица и дом">${e(old ? old.location : 'Архипо-Осиповка, ')}</textarea><div class="addr-sug" id="fmAddrSug" hidden></div></label>
-                <div class="addr-tools"><button type="button" class="ghost-btn small" id="fmMapPick"><i class="fas fa-map-location-dot"></i> Указать точку на карте</button><span class="pick-dist" id="pickDist"></span></div>
+                <label class="field addr-field"><span>Посёлок, улица, дом</span><textarea id="fmAddr" rows="1" maxlength="100" placeholder="Улица и дом">${e(old ? old.location : 'Архипо-Осиповка, ')}</textarea><div class="addr-sug" id="fmAddrSug" data-addr-sug hidden></div></label>
+                <div class="addr-tools"><button type="button" class="ghost-btn small" id="fmMapPick" data-addr-map><i class="fas fa-map-location-dot"></i> Указать точку на карте</button><span class="pick-dist" id="pickDist"></span></div>
                 <small class="form-hint">Начните вводить адрес — появятся варианты, выберите свой.</small>
                 <label class="field"><span>Описание</span><textarea id="fmDesc" rows="4" maxlength="800" placeholder="Что есть в жилье, чем оно удобно">${e(old ? old.description : '')}</textarea></label>
                 <label class="field"><span id="fmRoomsLabel">Комнаты и площадь</span><textarea id="fmRooms" rows="1" maxlength="40" placeholder="1 комната · 32 м²">${e(f.rooms || '')}</textarea></label>
@@ -601,59 +601,13 @@ function wireAdForm(screen) {
         movePhoto(from, Number(tile.dataset.i));
     });
 
-    // Адрес: при вводе показываем варианты от геокодера (ключ и запрос — на нашем сервере).
-    // Выбрали вариант — открывается карта с меткой: подтвердить кнопкой «Выбрать» или перетащить метку.
-    const addrEl = screen.querySelector('#fmAddr'), sugBox = screen.querySelector('#fmAddrSug');
-    let sugTimer = 0, sugSeq = 0, sugList = [];
-    const hideSug = () => { if (!sugBox) return; sugBox.hidden = true; sugBox.innerHTML = ''; };
-    const paintSug = (list) => {
-        sugList = list;
-        if (!sugBox) return;
-        if (!list.length) { hideSug(); return; }
-        sugBox.innerHTML = list.map((r, i) => `<button type="button" data-sug="${i}"><i class="fas fa-location-dot"></i><span>${escapeHtml(addrFull(r.name))}</span></button>`).join('');
-        sugBox.hidden = false;
-    };
-    const askSug = () => {
-        const q = (addrEl && addrEl.value || '').trim();
-        if (addrBody(q).length < 3) { hideSug(); return; }   // «Архипо-Осиповка, » стоит по умолчанию — его за ввод не считаем
-        const my = ++sugSeq;
-        fetch(SERVER_URL + '/api/geocode?n=5&q=' + encodeURIComponent(q))
-            .then((r) => r.json())
-            .then((d) => { if (my !== sugSeq) return; paintSug(d && d.ok && Array.isArray(d.results) ? d.results : []); })
-            .catch(() => { if (my === sugSeq) hideSug(); });
-    };
-    let sugHold = false;
-    if (sugBox) sugBox.addEventListener('pointerdown', () => { sugHold = true; }, true);
-    if (addrEl) {
-        addrEl.addEventListener('input', () => { clearTimeout(sugTimer); sugTimer = setTimeout(askSug, 350); });
-        // палец сначала уводит фокус с поля, а потом приходит нажатие по варианту: не прячем список раньше времени
-        addrEl.addEventListener('blur', () => setTimeout(() => { if (!sugHold) hideSug(); sugHold = false; }, 300));
-    }
-    if (sugBox) sugBox.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-sug]');
-        if (!b) return;
-        const r = sugList[Number(b.dataset.sug)];
-        if (!r) return;
-        hideSug();
-        openAddressPicker(addrFull(r.name), [r.lat, r.lng]);
-    });
-    const mapPickBtn = screen.querySelector('#fmMapPick');
-    if (mapPickBtn) mapPickBtn.onclick = () => {
-        const typed = (addrEl && addrEl.value || '').trim();
-        if (!typed) { openAddressPicker('', formState.coords); return; }
-        // сначала ищем написанный адрес: иначе карта откроется на центре посёлка и человек подумает, что это его адрес
-        mapPickBtn.disabled = true;
-        geocodeOne(typed).then((r) => {
-            mapPickBtn.disabled = false;
-            if (r) openAddressPicker(addrFull(r.name), [r.lat, r.lng]);
-            else { showToast('Адрес не нашёлся — поставьте метку на карте вручную'); openAddressPicker(typed, formState.coords); }
-        });
-    };
-    // адрес вписали и ушли из поля (или нажали Enter) — ставим метку сами, если человек не выбрал вариант
-    if (addrEl) addrEl.addEventListener('change', () => {
-        const typed = addrEl.value.trim();
-        if (addrBody(typed).length < 3) return;
-        geocodeOne(typed).then((r) => { if (r) applyAddrPoint(addrFull(r.name), [r.lat, r.lng], true); });
+    // Адрес: подсказки при вводе, карта с меткой и «Выбрать». Тот же сценарий, что у развлечений,
+    // поездок и работы — он живёт в addrPickerInit, чтобы вёл себя одинаково везде.
+    addrPickerInit({
+        root: screen,
+        input: screen.querySelector('#fmAddr'),
+        coords: formState.coords,
+        onPoint: (c, name, keepText) => applyAddrPoint(name, c, keepText)
     });
     updatePickDist();
 
@@ -693,7 +647,7 @@ function addrFull(name) {
 // Открывается карта на весь экран с меткой выбранного адреса. Метку можно перетащить или поставить тапом —
 // над кнопкой «Выбрать» сразу показывается адрес под меткой (обратный геокодер на нашем сервере).
 // «Выбрать» вписывает этот адрес в поле.
-function openAddressPicker(name, coords) {
+function openAddressPicker(name, coords, onDone) {
     const start = Array.isArray(coords) && coords.length === 2 ? coords.slice() : MAP_DEFAULT.slice();
     let picked = start.slice(), pickedName = String(name || ''), addrSpan = null, revTimer = 0, revSeq = 0;
     const showAddr = (raw) => {
@@ -717,7 +671,11 @@ function openAddressPicker(name, coords) {
         init: (panel) => {
             addrSpan = panel.querySelector('#pickAddr span');
             const ok = panel.querySelector('#pickOk');
-            if (ok) ok.onclick = () => { closePointMap(); applyAddrPoint(addrFull(pickedName), picked); };
+            if (ok) ok.onclick = () => {
+                closePointMap();
+                const c = picked.slice(), n = addrFull(pickedName);
+                if (typeof onDone === 'function') onDone(c, n);
+            };
         }
     });
 }
@@ -731,6 +689,72 @@ function applyAddrPoint(name, coords, keepText) {
     if (addr && name && !keepText) { addr.value = name; if (typeof autoGrowField === 'function') autoGrowField(addr); }
     updatePickDist();
     showToast('Точка выбрана · до моря ' + fmtDist(distMeters(formState.coords, formState.beach)));
+}
+
+// Адрес с подсказками и картой — один сценарий для объявления, развлечений, поездок и работы.
+// opts: { root, input, coords, onPoint(coords, name, keepText) }
+//   root — где искать [data-addr-sug] (список подсказок) и [data-addr-map] (кнопка карты)
+function addrPickerInit(opts) {
+    const input = opts.input;
+    let coords = Array.isArray(opts.coords) && opts.coords.length === 2 ? opts.coords.slice() : null;
+    if (!input) return { get: () => coords };
+    const root = opts.root || input.closest('.addr-field') || document;
+    const sug = root.querySelector('[data-addr-sug]');
+    const mapBtn = root.querySelector('[data-addr-map]');
+    let timer = 0, seq = 0, list = [], hold = false;
+    const hide = () => { if (sug) { sug.hidden = true; sug.innerHTML = ''; } };
+    const paint = (rows) => {
+        list = rows;
+        if (!sug) return;
+        if (!rows.length) { hide(); return; }
+        sug.innerHTML = rows.map((r, i) => `<button type="button" data-sug="${i}"><i class="fas fa-location-dot"></i><span>${escapeHtml(addrFull(r.name))}</span></button>`).join('');
+        sug.hidden = false;
+    };
+    const ask = () => {
+        const q = input.value.trim();
+        if (addrBody(q).length < 3) { hide(); return; }   // уже вписанный посёлок за ввод не считаем
+        const my = ++seq;
+        fetch(SERVER_URL + '/api/geocode?n=5&q=' + encodeURIComponent(q))
+            .then((r) => r.json())
+            .then((d) => { if (my === seq) paint(d && d.ok && Array.isArray(d.results) ? d.results : []); })
+            .catch(() => { if (my === seq) hide(); });
+    };
+    const take = (c, name, keepText) => {
+        coords = c.slice();
+        if (typeof opts.onPoint === 'function') opts.onPoint(coords, name, keepText);
+    };
+    const pick = (name, c) => openAddressPicker(name, c, (picked, pickedName) => take(picked, pickedName));
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(ask, 350); });
+    // палец сначала уводит фокус с поля, а потом приходит нажатие по варианту: не прячем список раньше времени
+    input.addEventListener('blur', () => setTimeout(() => { if (!hold) hide(); hold = false; }, 300));
+    input.addEventListener('change', () => {
+        const q = input.value.trim();
+        if (addrBody(q).length < 3) return;
+        geocodeOne(q).then((r) => { if (r) take([r.lat, r.lng], addrFull(r.name), true); });
+    });
+    if (sug) {
+        sug.addEventListener('pointerdown', () => { hold = true; }, true);
+        sug.addEventListener('click', (ev) => {
+            const b = ev.target.closest('[data-sug]');
+            if (!b) return;
+            const r = list[Number(b.dataset.sug)];
+            if (!r) return;
+            hide();
+            pick(addrFull(r.name), [r.lat, r.lng]);
+        });
+    }
+    if (mapBtn) mapBtn.onclick = () => {
+        const typed = input.value.trim();
+        if (!typed) { pick('', coords || MAP_DEFAULT); return; }
+        // сначала ищем написанный адрес: иначе карта откроется на центре посёлка и человек подумает, что это его адрес
+        mapBtn.disabled = true;
+        geocodeOne(typed).then((r) => {
+            mapBtn.disabled = false;
+            if (r) pick(addrFull(r.name), [r.lat, r.lng]);
+            else { showToast('Адрес не нашёлся — поставьте метку на карте вручную'); pick(typed, coords || MAP_DEFAULT); }
+        });
+    };
+    return { get: () => coords };
 }
 
 // Адрес без уже вписанного посёлка: «Архипо-Осиповка, » стоит по умолчанию, его за ввод не считаем

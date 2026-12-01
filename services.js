@@ -423,8 +423,8 @@ function openServiceEditor(edit, after) {
             <label class="field"><span>Телефон для звонков</span><input id="svPhone" type="tel" inputmode="tel" maxlength="30" value="${e(s.phone || '')}" placeholder="+7 900 123-45-67" autocomplete="tel"></label>
             <label class="watch-top phone-hide-row"><span><i class="fas fa-phone-slash"></i> Скрыть номер</span><input type="checkbox" id="svHidePhone" ${s.hidePhone ? 'checked' : ''}><i class="pref-sw"></i></label>
             <small class="phone-hide-note" id="svPhoneNote"></small>
-            <label class="field"><span>Куда подойти</span><textarea id="svPlace" rows="1" maxlength="120" placeholder="Например: причал №3, у синего катера">${e(s.place || '')}</textarea></label>
-            ${mapPickHTML('Точка на карте: причал или место встречи', 'Нажмите на карту, чтобы отметить причал или место, куда подходить. Люди увидят карту под вашей карточкой и смогут проложить маршрут.')}
+            <label class="field addr-field"><span>Куда подойти</span><textarea id="svPlace" rows="1" maxlength="120" placeholder="Улица и дом, причал">${e(s.place || '')}</textarea><div class="addr-sug" data-addr-sug hidden></div></label>
+            <div class="addr-tools"><button type="button" class="ghost-btn small" data-addr-map><i class="fas fa-map-location-dot"></i> Указать точку на карте</button><span class="pick-dist" id="svPointTip"></span></div>
             <div class="sv-mapphoto" id="svMp">
                 <div class="sv-mp-pic" id="svMpPic" hidden></div>
                 <div class="sv-mp-body">
@@ -461,7 +461,16 @@ function openServiceEditor(edit, after) {
                 if (!f) return;
                 try { mapPhoto = await svMapPhoto(f); paintMp(); } catch (_) { err.textContent = 'Не удалось обработать фото для карты'; }
             };
-            const picker = mapPickInit(el, s.coords, (name) => { const pl = el.querySelector('#svPlace'); if (pl && !pl.value.trim()) { pl.value = name; if (typeof autoGrowField === 'function') autoGrowField(pl); } });
+        // адрес с подсказками и картой — так же, как в объявлении жилья: выбрал адрес, поставил метку, «Выбрать»
+        const picker = addrPickerInit({
+            input: el.querySelector('#svPlace'), root: el, coords: s.coords,
+            onPoint: (c, name, keepText) => {
+                const pl = el.querySelector('#svPlace');
+                if (pl && name && !keepText) { pl.value = name; if (typeof autoGrowField === 'function') autoGrowField(pl); }
+                const tip = el.querySelector('#svPointTip');
+                if (tip) tip.innerHTML = '<i class="fas fa-circle-check"></i> Точка отмечена';
+            }
+        });
             let tag = s.tag || '', userPicked = !!edit, guessSeq = 0;
             const extra = el.querySelector('#svExtra'), cats = el.querySelector('#svCats'), sug = el.querySelector('#svSuggest');
             const readFacts = () => { extra.querySelectorAll('[data-f]').forEach(inp => { facts[inp.dataset.f] = inp.value.trim(); }); };

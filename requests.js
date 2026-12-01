@@ -182,6 +182,9 @@ function cardHTML(r) {
     const priceHTML = price ? `<span class="sv-t-price"><b>${e(price)}</b>${pay ? `<small>${e(pay)}</small>` : ''}</span>`
         : `<span class="sv-t-price ask"><small>${r.negotiable ? (work ? 'Оплата договорная' : 'Цена договорная') : ''}</small>${pay ? `<small>${e(pay)}</small>` : ''}</span>`;
     const delBtn = `<button type="button" class="sv-cta req-del-btn" data-act="delete"><i class="fas fa-trash"></i><span>Удалить</span></button>`;
+    // точка на карте: есть адрес с подсказок — показываем кнопку, как у развлечений
+    const mapBtn = Array.isArray(r.coords) && r.coords.length === 2
+        ? `<button type="button" class="sv-cta" data-req-map="${e(String(r.coords[0]))},${e(String(r.coords[1]))}" onclick="event.stopPropagation();openReqMap(this)"><i class="fas fa-map-location-dot"></i><span>Карта</span></button>` : '';
     const hasPhone = work || (r.section === 'trips' && !seek);
     const call = r.phone || r.phoneLocked ? `<a class="sv-cta call" href="${r.phone ? 'tel:' + e(r.phone) : PHONE_LOCKED_HREF}"${r.phone ? '' : ' data-locked="1"'} aria-label="Позвонить"><i class="fas fa-phone"></i><span>Позвонить</span></a>`
         : (hasPhone ? `<span class="sv-cta call off" role="button" aria-disabled="true" aria-label="Номер не указан"><i class="fas fa-phone-slash"></i><span>Номер не указан</span></span>` : '');
@@ -217,7 +220,7 @@ function cardHTML(r) {
             <div class="sv-row2"><small class="sv-t-city rq-where">${where || ''}</small>${priceHTML}</div>
             ${tagsHTML}
             ${r.text ? `<p class="req-text">${e(r.text)}</p>` : ''}
-            ${btns ? `<span class="sv-t-btns">${btns}</span>` : ''}
+            ${btns || mapBtn ? `<span class="sv-t-btns">${btns}${mapBtn}</span>` : ''}
         </div></div>`;
     }
     return `<div class="sv-cell req-card rq-sv rq-plain card-${seek ? 'seek' : 'offer'}${r.mine ? ' mine' : ''}" data-rid="${e(r.id)}">
@@ -231,8 +234,15 @@ function cardHTML(r) {
             <div class="sv-row2"><small class="sv-t-city rq-where">${where || ''}</small>${priceHTML}</div>
             ${tagsHTML}
             ${r.text ? `<p class="req-text">${e(r.text)}</p>` : ''}
-            ${btns ? `<span class="sv-t-btns">${btns}</span>` : ''}
+            ${btns || mapBtn ? `<span class="sv-t-btns">${btns}${mapBtn}</span>` : ''}
         </div></div>`;
+}
+
+// «Карта» у карточки поездки/работы: точка, выбранная по адресу при создании
+function openReqMap(btn) {
+    const [la, lo] = String(btn && btn.dataset ? btn.dataset.reqMap : '').split(',').map(Number);
+    if (!Number.isFinite(la) || !Number.isFinite(lo)) return;
+    openPointMap({ title: 'Точка на карте', coords: [la, lo], pin: 'flag' });
 }
 
 function reqCardHTML(r, opts = {}) {
@@ -684,7 +694,8 @@ function openCardSheet(kind, edit, prefill) {
         openSheet(r ? 'Изменить карточку' : cfg.head, `
             <p class="auth-note" style="margin:0 4px 12px">Карточка 7 дней в ленте, раз в сутки её можно поднять наверх. Потом она уходит в «Снято», и её можно опубликовать снова. Откликаются личным сообщением.</p>
             <label class="field"><span>Заголовок</span><textarea id="cdTitle" rows="1" maxlength="80" placeholder="${e(cfg.ph)}">${e(v0.title || '')}</textarea></label>
-            <label class="field"><span>Город или место (необязательно)</span><textarea id="cdCity" rows="1" maxlength="60">${e(v0.city || (r ? '' : 'Архипо-Осиповка'))}</textarea></label>
+            <label class="field addr-field"><span>Город или место (необязательно)</span><textarea id="cdCity" rows="1" maxlength="60" placeholder="Улица и дом">${e(v0.city || (r ? '' : 'Архипо-Осиповка, '))}</textarea><div class="addr-sug" data-addr-sug hidden></div></label>
+            <div class="addr-tools"><button type="button" class="ghost-btn small" data-addr-map><i class="fas fa-map-location-dot"></i> Указать точку на карте</button><span class="pick-dist" id="cdPointTip"></span></div>
             ${sec.date ? `<div class="rq-row"><label class="field"><span>${sec.date}</span><input id="cdDate" type="date" min="${todayISO()}" value="${e(v0.dateFrom || '')}"></label>
             <label class="field"><span>${sec.seats}</span><input id="cdSeats" type="number" inputmode="numeric" min="1" max="30" value="${v0.guests || ''}"></label></div>` : ''}
             ${salOn ? `<div class="rq-row" id="cdSalBox"><label class="field"><span>Зарплата от, ₽</span><input id="cdSalFrom" type="number" inputmode="numeric" min="1" value="${v0.salaryFrom || ''}" ${v0.negotiable ? 'disabled' : ''}></label>
@@ -702,6 +713,18 @@ function openCardSheet(kind, edit, prefill) {
             <div class="auth-error" id="cdErr"></div>
             <button class="primary-btn wide-btn" id="cdSend"></button>`, (el) => {
             const btn = el.querySelector('#cdSend'), err = el.querySelector('#cdErr');
+            // адрес с подсказками и картой — как в объявлении жилья; точка нужна тем, кто поедет или придёт на место
+            let coords = Array.isArray(v0.coords) && v0.coords.length === 2 ? v0.coords.slice() : null;
+            addrPickerInit({
+                input: el.querySelector('#cdCity'), root: el, coords,
+                onPoint: (c, name, keepText) => {
+                    coords = c;
+                    const cityEl = el.querySelector('#cdCity');
+                    if (cityEl && name && !keepText) { cityEl.value = name; if (typeof autoGrowField === 'function') autoGrowField(cityEl); }
+                    const tip = el.querySelector('#cdPointTip');
+                    if (tip) tip.innerHTML = '<i class="fas fa-circle-check"></i> Точка отмечена';
+                }
+            });
             const label = () => {
                 const w = r ? 0 : cooldownLeft();
                 btn.disabled = w > 0;
@@ -780,7 +803,7 @@ function openCardSheet(kind, edit, prefill) {
                 previewOk = false;
                 err.textContent = '';
                 btn.disabled = true;
-                const body = { section, kind, title: v('#cdTitle'), city: v('#cdCity'), dateFrom: v('#cdDate'), guests: v('#cdSeats'), budget: v('#cdPrice'), negotiable: !!(neg && neg.checked), text: v('#cdText') };
+                const body = { section, kind, title: v('#cdTitle'), city: v('#cdCity'), dateFrom: v('#cdDate'), guests: v('#cdSeats'), budget: v('#cdPrice'), negotiable: !!(neg && neg.checked), text: v('#cdText'), coords };
                 if (carOn) body.photos = cars.map(c => c.id);
                 if (tripsOn) { body.vehicle = vehicle; body.animal = !!(el.querySelector('#cdAnimal') || {}).checked; body.luggage = !!(el.querySelector('#cdLuggage') || {}).checked; }
                 if (phoneOn) { body.phone = v('#cdPhone'); body.hidePhone = !!(el.querySelector('#cdHidePhone') || {}).checked; }
