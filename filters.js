@@ -90,7 +90,7 @@ function openFilterSheet() {
             <small>Мы пришлём уведомление, если найдётся что-то подходящее.</small>
             <button type="button" class="watch-link" id="ffSubs">Мои подписки</button>
         </div>
-        <label class="field"><span>Район или улица</span><input id="ffQ" maxlength="40" value="${e(f.q)}" placeholder="Например, Витязево"></label>
+        <label class="field"><span>Район или улица</span><textarea id="ffQ" rows="1" maxlength="40" placeholder="Например, Витязево">${e(f.q)}</textarea></label>
         <div class="f-row"><label class="field"><span>Цена от, ₽</span><input id="ffMin" type="number" inputmode="numeric" min="0" value="${e(f.min)}"></label>
             <label class="field"><span>до, ₽</span><input id="ffMax" type="number" inputmode="numeric" min="0" value="${e(f.max)}"></label></div>
         <div class="f-row"><label class="field"><span>Заезд</span><input id="ffFrom" type="date" value="${e(f.from)}"></label>

@@ -167,13 +167,13 @@ function unitEdit(i) {
     const n = (isNew ? units.length : i) + 2;
     openSheet('Вариант ' + n, `
         <div class="unit-form">
-            <label class="field"><span>Название</span><input id="unName" maxlength="40" value="${unitEsc(draft.name)}" placeholder="Например: комната на двоих"></label>
+            <label class="field"><span>Название</span><textarea id="unName" rows="1" maxlength="40" placeholder="Например: комната на двоих">${unitEsc(draft.name)}</textarea></label>
             <label class="field"><span>Коротко о варианте</span><textarea id="unDesc" rows="2" maxlength="500" placeholder="Чем отличается: вид, этаж, кровати">${unitEsc(draft.description)}</textarea></label>
             <div class="two-cols">
                 <label class="field"><span>Цена, ₽ ${unitPerWord() === '/мес' ? 'за месяц' : 'за сутки'}</span><input id="unPrice" type="number" inputmode="numeric" min="0" value="${draft.priceNum || ''}" placeholder="2500"></label>
                 <label class="field"><span>Сколько гостей</span><input id="unGuests" type="number" inputmode="numeric" min="1" max="30" value="${unitEsc(draft.guests)}" placeholder="3"></label>
             </div>
-            <label class="field"><span>Комнаты и площадь</span><input id="unRooms" maxlength="40" value="${unitEsc(draft.rooms)}" placeholder="1 комната · 32 м²"></label>
+            <label class="field"><span>Комнаты и площадь</span><textarea id="unRooms" rows="1" maxlength="40" placeholder="1 комната · 32 м²">${unitEsc(draft.rooms)}</textarea></label>
             <div class="form-h">Удобства</div>
             <div class="chip-row" id="unAmen">${AMENITIES.map(a => `<button type="button" class="chip chip-toggle ${draft.amenities.has(a.l) ? 'on' : ''}" data-a="${unitEsc(a.l)}"><i class="fas ${a.i}"></i>${unitEsc(a.l)}</button>`).join('')}</div>
             <div class="form-h">Фото (до ${UNIT_PHOTOS_MAX} шт.)</div>

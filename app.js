@@ -1143,6 +1143,57 @@ function recentMapGesture() { const t = Date.now(); return t - touchGuard.multiA
     }, true);
 })();
 
+// ---------- ПОЛЯ РАСТУТ ПОД ТЕКСТ ----------
+// Многострочное поле показывало фиксированное число строк (rows), и всё, что человек написал дальше,
+// пряталось под прокруткой внутри поля — своего текста не видно. Теперь любое поле растёт под содержимое
+// (не выше 60% экрана, дальше — прокрутка внутри), в том числе уже заполненное и добавленное позже.
+// Поля с rows="1" — однострочные по смыслу — тоже переносятся и растут: длинная фраза видна целиком.
+(function autoGrowFields() {
+    const MAX_SHARE = 0.6;                       // выше 60% экрана поле не растёт, иначе кнопки формы уедут вниз
+    const grow = (ta) => {
+        if (!ta || ta.tagName !== 'TEXTAREA' || !ta.isConnected) return;
+        if (!ta.getClientRects().length) return;   // поле ещё скрыто: измерим, когда покажется (IntersectionObserver)
+        ta.style.height = 'auto';
+        const borders = ta.offsetHeight - ta.clientHeight;      // scrollHeight рамку не учитывает
+        const vv = window.visualViewport, screenH = (vv && vv.height) || window.innerHeight;
+        const max = Math.round(screenH * MAX_SHARE);
+        const need = ta.scrollHeight + borders;
+        ta.style.height = Math.min(need, max) + 'px';
+        ta.style.overflowY = need > max ? 'auto' : 'hidden';
+    };
+    window.autoGrowField = grow;   // для полей, которые заполняются кодом (адрес подставила карта): событий ввода нет
+    // поле, появившееся в скрытом блоке, растёт в момент, когда его стало видно
+    const seen = ('IntersectionObserver' in window)
+        ? new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) grow(e.target); })
+        : null;
+    const watch = (ta) => {
+        if (!ta || ta.tagName !== 'TEXTAREA') return;
+        if (seen && !ta.dataset.growWatch) { ta.dataset.growWatch = '1'; seen.observe(ta); }
+        grow(ta);
+    };
+    const growIn = (root) => { if (root && root.querySelectorAll) root.querySelectorAll('textarea').forEach(watch); };
+    document.addEventListener('input', (ev) => { if (ev.target && ev.target.tagName === 'TEXTAREA') grow(ev.target); }, true);
+    document.addEventListener('focusin', (ev) => { if (ev.target && ev.target.tagName === 'TEXTAREA') grow(ev.target); }, true);
+    window.addEventListener('resize', () => growIn(document));
+    // формы приходят готовой разметкой (innerHTML) и часто уже с текстом — растим поля сразу, не дожидаясь набора
+    new MutationObserver((list) => {
+        for (const m of list) for (const n of m.addedNodes) {
+            if (n.nodeType !== 1) continue;
+            if (n.tagName === 'TEXTAREA') watch(n);
+            else if (n.childElementCount) growIn(n);
+        }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    growIn(document);
+})();
+
+// Enter в поле «в одну строку» (rows="1") строку не переносит: значение остаётся одной строкой, как было у input.
+document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter') return;
+    const ta = ev.target;
+    if (ta && ta.tagName === 'TEXTAREA' && ta.getAttribute('rows') === '1') ev.preventDefault();
+}, true);
+
+
 
 
 // ---------- цвет под строкой состояния ----------

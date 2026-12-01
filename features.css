@@ -597,6 +597,8 @@
 }
 
 .field input::placeholder, .field textarea::placeholder { color: var(--text-muted); }
+/* Поля растут под текст сами (app.js: autoGrowFields), поэтому ручной уголок «потянуть» больше не нужен */
+.field textarea { resize: none; }
 .field input:focus, .field textarea:focus { border-color: rgba(255, 179, 92, 0.7); box-shadow: 0 0 0 4px rgba(255, 154, 92, 0.16); }
 
 .two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

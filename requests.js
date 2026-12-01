@@ -595,8 +595,8 @@ function openRequestSheet(edit) {
         openSheet(reqEditing ? 'Изменить запрос' : 'Хочу снять жильё', `
             <p class="seek-note"><i class="fas fa-circle-info"></i><span>${SEEK_TIP} Запрос живёт 14 дней.</span></p>
             <label class="field"><span>Что ищете</span><select id="rqCat">${catOpts}</select></label>
-            <label class="field"><span>Город</span><input id="rqCity" maxlength="60" placeholder="Например: Адлер" value="${e(r.city || (r.id ? '' : 'Архипо-Осиповка'))}"></label>
-            <label class="field"><span>Район (необязательно)</span><input id="rqDistrict" maxlength="60" value="${e(r.district || '')}"></label>
+            <label class="field"><span>Город</span><textarea id="rqCity" rows="1" maxlength="60" placeholder="Например: Адлер">${e(r.city || (r.id ? '' : 'Архипо-Осиповка'))}</textarea></label>
+            <label class="field"><span>Район (необязательно)</span><textarea id="rqDistrict" rows="1" maxlength="60">${e(r.district || '')}</textarea></label>
             <div class="rq-row"><label class="field"><span>Заезд</span><input id="rqFrom" type="date" min="${todayISO()}" value="${e(r.dateFrom || '')}"></label>
             <label class="field"><span>Выезд</span><input id="rqTo" type="date" min="${todayISO()}" value="${e(r.dateTo || '')}"></label></div>
             <div class="rq-row"><label class="field"><span>Гостей</span><input id="rqGuests" type="number" inputmode="numeric" min="1" max="30" value="${r.guests || ''}"></label>
@@ -683,8 +683,8 @@ function openCardSheet(kind, edit, prefill) {
         const cfg = sec[kind], e = escapeHtml, v0 = r || (prefill ? { ...prefill, dateFrom: prefill.dateFrom && prefill.dateFrom >= todayISO() ? prefill.dateFrom : '' } : {});
         openSheet(r ? 'Изменить карточку' : cfg.head, `
             <p class="auth-note" style="margin:0 4px 12px">Карточка 7 дней в ленте, раз в сутки её можно поднять наверх. Потом она уходит в «Снято», и её можно опубликовать снова. Откликаются личным сообщением.</p>
-            <label class="field"><span>Заголовок</span><input id="cdTitle" maxlength="80" placeholder="${e(cfg.ph)}" value="${e(v0.title || '')}"></label>
-            <label class="field"><span>Город или место (необязательно)</span><input id="cdCity" maxlength="60" value="${e(v0.city || (r ? '' : 'Архипо-Осиповка'))}"></label>
+            <label class="field"><span>Заголовок</span><textarea id="cdTitle" rows="1" maxlength="80" placeholder="${e(cfg.ph)}">${e(v0.title || '')}</textarea></label>
+            <label class="field"><span>Город или место (необязательно)</span><textarea id="cdCity" rows="1" maxlength="60">${e(v0.city || (r ? '' : 'Архипо-Осиповка'))}</textarea></label>
             ${sec.date ? `<div class="rq-row"><label class="field"><span>${sec.date}</span><input id="cdDate" type="date" min="${todayISO()}" value="${e(v0.dateFrom || '')}"></label>
             <label class="field"><span>${sec.seats}</span><input id="cdSeats" type="number" inputmode="numeric" min="1" max="30" value="${v0.guests || ''}"></label></div>` : ''}
             ${salOn ? `<div class="rq-row" id="cdSalBox"><label class="field"><span>Зарплата от, ₽</span><input id="cdSalFrom" type="number" inputmode="numeric" min="1" value="${v0.salaryFrom || ''}" ${v0.negotiable ? 'disabled' : ''}></label>

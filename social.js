@@ -586,7 +586,7 @@ function openCreateGroupSheet(afterCreate) {
         openSheet('Новая группа', `
             <p class="auth-note" style="margin:0 4px 14px">Добавьте тех, с кем планируете отдыхать, и выбирайте жильё и развлечения вместе.</p>
             ${groupPhotoPickerHTML('')}
-            <label class="field"><span>Название группы</span><input id="grpName" maxlength="40" placeholder="Например: Отпуск с друзьями"></label>
+            <label class="field"><span>Название группы</span><textarea id="grpName" rows="1" maxlength="40" placeholder="Например: Отпуск с друзьями"></textarea></label>
             <div class="auth-error" id="grpErr"></div>
             <button class="primary-btn wide-btn" id="grpCreate"><i class="fas fa-user-plus"></i> Создать и пригласить</button>`, (el) => {
             bindGroupPhotoPicker(el, st);

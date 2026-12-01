@@ -415,15 +415,15 @@ function openServiceEditor(edit, after) {
             <div class="form-h" style="margin:0 2px 8px">Фото · до ${SV_PHOTOS}</div>
             <div class="photo-grid sv-photo-grid" id="svPhotos"></div>
             <input type="file" id="svFile" accept="image/*" multiple hidden>
-            <label class="field"><span>Название</span><input id="svTitle" maxlength="80" placeholder="Морская прогулка на катере" value="${e(s.title || '')}"></label>
+            <label class="field"><span>Название</span><textarea id="svTitle" rows="1" maxlength="80" placeholder="Морская прогулка на катере">${e(s.title || '')}</textarea></label>
             <div class="sv-extra" id="svExtra"></div>
             <div class="rq-row"><label class="field"><span>Цена, ₽</span><input id="svPrice" type="number" inputmode="numeric" min="1" value="${s.price || ''}" placeholder="Можно пусто"></label>
             <label class="field"><span>Как считать</span><select id="svUnit">${SV_UNITS.map(u => `<option value="${e(u)}" ${(s.unit || '') === u ? 'selected' : ''}>${u || '—'}</option>`).join('')}</select></label></div>
-            <label class="field"><span>Город или место</span><input id="svCity" maxlength="60" value="${e(s.city || (edit ? '' : SV_CITY_DEFAULT))}" placeholder="Например: Архипо-Осиповка, причал"></label>
+            <label class="field"><span>Город или место</span><textarea id="svCity" rows="1" maxlength="60" placeholder="Например: Архипо-Осиповка, причал">${e(s.city || (edit ? '' : SV_CITY_DEFAULT))}</textarea></label>
             <label class="field"><span>Телефон для звонков</span><input id="svPhone" type="tel" inputmode="tel" maxlength="30" value="${e(s.phone || '')}" placeholder="+7 900 123-45-67" autocomplete="tel"></label>
             <label class="watch-top phone-hide-row"><span><i class="fas fa-phone-slash"></i> Скрыть номер</span><input type="checkbox" id="svHidePhone" ${s.hidePhone ? 'checked' : ''}><i class="pref-sw"></i></label>
             <small class="phone-hide-note" id="svPhoneNote"></small>
-            <label class="field"><span>Куда подойти</span><input id="svPlace" maxlength="120" value="${e(s.place || '')}" placeholder="Например: причал №3, у синего катера"></label>
+            <label class="field"><span>Куда подойти</span><textarea id="svPlace" rows="1" maxlength="120" placeholder="Например: причал №3, у синего катера">${e(s.place || '')}</textarea></label>
             ${mapPickHTML('Точка на карте: причал или место встречи', 'Нажмите на карту, чтобы отметить причал или место, куда подходить. Люди увидят карту под вашей карточкой и смогут проложить маршрут.')}
             <div class="sv-mapphoto" id="svMp">
                 <div class="sv-mp-pic" id="svMpPic" hidden></div>
@@ -461,7 +461,7 @@ function openServiceEditor(edit, after) {
                 if (!f) return;
                 try { mapPhoto = await svMapPhoto(f); paintMp(); } catch (_) { err.textContent = 'Не удалось обработать фото для карты'; }
             };
-            const picker = mapPickInit(el, s.coords, (name) => { const pl = el.querySelector('#svPlace'); if (pl && !pl.value.trim()) pl.value = name; });
+            const picker = mapPickInit(el, s.coords, (name) => { const pl = el.querySelector('#svPlace'); if (pl && !pl.value.trim()) { pl.value = name; if (typeof autoGrowField === 'function') autoGrowField(pl); } });
             let tag = s.tag || '', userPicked = !!edit, guessSeq = 0;
             const extra = el.querySelector('#svExtra'), cats = el.querySelector('#svCats'), sug = el.querySelector('#svSuggest');
             const readFacts = () => { extra.querySelectorAll('[data-f]').forEach(inp => { facts[inp.dataset.f] = inp.value.trim(); }); };
@@ -473,7 +473,7 @@ function openServiceEditor(edit, after) {
                     const val = facts[f.k] || '';
                     return f.o
                         ? `<label class="field"><span>${e(f.k)}</span><select data-f="${e(f.k)}">${f.o.map(o => `<option value="${e(o)}" ${val === o ? 'selected' : ''}>${o || '—'}</option>`).join('')}</select></label>`
-                        : `<label class="field"><span>${e(f.k)}</span><input data-f="${e(f.k)}" maxlength="60" value="${e(val)}" placeholder="${e(f.ph || '')}"></label>`;
+                        : `<label class="field"><span>${e(f.k)}</span><textarea data-f="${e(f.k)}" rows="1" maxlength="60" placeholder="${e(f.ph || '')}">${e(val)}</textarea></label>`;
                 }).join('') + '</div>';
             };
             const setTag = (t, picked) => {

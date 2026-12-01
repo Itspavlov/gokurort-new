@@ -74,7 +74,7 @@
             const url = URL.createObjectURL(blob);
             openSheet('Отправить фото', `
                 <img class="dm-prev" src="${url}" alt="">
-                <input type="text" class="rv-ta dm-cap" id="dmCap" maxlength="300" placeholder="Подпись (необязательно)">
+                <textarea class="rv-ta dm-cap" id="dmCap" rows="1" maxlength="300" placeholder="Подпись (необязательно)"></textarea>
                 <button class="rv-send" id="dmPhotoSend">Отправить</button>`, (el) => {
                 el.querySelector('#dmPhotoSend').onclick = async (ev) => {
                     const b = ev.currentTarget; b.disabled = true; b.textContent = 'Отправляю…';

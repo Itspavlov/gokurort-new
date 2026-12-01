@@ -708,10 +708,10 @@ function openDvizForm(opts) {
             <p class="auth-note" style="margin:0 4px 12px">Позовите компанию: джипы, морская прогулка, волейбол или просто потусить. Желающие откликнутся и напишут в комментариях.</p>
             <div id="dvAttachBox"></div>
             <div class="dv-ideas" id="dvIdeas">${DV_IDEAS.map(t => `<button type="button">${e(t)}</button>`).join('')}</div>
-            <label class="field"><span>О чём поиск</span><input id="dvTitle" maxlength="80" placeholder="Например: Едем на джипах к водопадам" value="${e(opts.title || (attach ? 'Идём: ' + attach.title : ''))}"></label>
+            <label class="field"><span>О чём поиск</span><textarea id="dvTitle" rows="1" maxlength="80" placeholder="Например: Едем на джипах к водопадам">${e(opts.title || (attach ? 'Идём: ' + attach.title : ''))}</textarea></label>
             <label class="field"><span>Описание</span><textarea id="dvText" rows="4" maxlength="1000" placeholder="Кого ищете, что берут с собой, сколько стоит, как добраться">${e(opts.text || '')}</textarea></label>
             <label class="field"><span>Когда</span><input id="dvWhen" type="datetime-local" min="${minNow}"></label>
-            <label class="field"><span>Место встречи</span><input id="dvPlace" maxlength="120" placeholder="Например: у фонтана на набережной"></label>
+            <label class="field"><span>Место встречи</span><textarea id="dvPlace" rows="1" maxlength="120" placeholder="Например: у фонтана на набережной"></textarea></label>
             <div class="form-h" style="margin:0 2px 8px">Точка сбора на карте</div>
             <div class="dv-mapsearch"><input id="dvAddr" maxlength="120" placeholder="Найти адрес или место" enterkeyhint="search" autocomplete="off">
                 <button type="button" id="dvFind" aria-label="Найти"><i class="fas fa-magnifying-glass"></i></button>
@@ -765,7 +765,7 @@ function openDvizForm(opts) {
                     find.disabled = false;
                     if (!r) { showToast('Не нашли такое место — отметьте точку на карте'); return; }
                     setPoint(r.lat, r.lng, 17);
-                    const pl = el.querySelector('#dvPlace'); if (pl && !pl.value.trim()) pl.value = r.name;
+                    const pl = el.querySelector('#dvPlace'); if (pl && !pl.value.trim()) { pl.value = r.name; if (typeof autoGrowField === 'function') autoGrowField(pl); }
                 }).catch(() => { find.disabled = false; showToast('Поиск адреса сейчас недоступен — отметьте точку на карте'); });
             };
             find.addEventListener('click', doFind);

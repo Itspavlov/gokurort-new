@@ -319,7 +319,7 @@ function openProfileEditor() {
         <div class="av-pick"><div class="av-pick-h">Выберите аватарку</div><div class="av-groups" id="pfAvGrid">${avGrid}</div></div>
         <label class="field"><span>Имя</span><input id="pfName" maxlength="${accNow ? 24 : 30}" value="${e(p.name || '')}" placeholder="Как к вам обращаться">${accNow ? '<small class="field-hint">Имя видят все: в сообщениях, отзывах и объявлениях. Менять можно раз в сутки.</small>' : ''}</label>
         <label class="field"><span>Телефон</span><input id="pfPhone" type="tel" maxlength="20" value="${e(p.phone || '')}" placeholder="+7 900 000-00-00"></label>
-        <label class="field"><span>Город</span><input id="pfCity" maxlength="40" value="${e(p.city || '')}" placeholder="Где живёте"></label>
+        <label class="field"><span>Город</span><textarea id="pfCity" rows="1" maxlength="40" placeholder="Где живёте">${e(p.city || '')}</textarea></label>
         <label class="field"><span>О себе</span><textarea id="pfAbout" rows="3" maxlength="300" placeholder="Пара слов для гостей и хозяев">${e(p.about || '')}</textarea></label>
         <button class="primary-btn wide-btn" id="pfSave" type="button">Сохранить</button>
     `, (root) => {
@@ -465,11 +465,11 @@ function openAdForm(editId) {
             </div>
 
             <div class="form-block">
-                <label class="field"><span>Название</span><input id="fmTitle" maxlength="60" value="${e(old ? old.title : '')}" placeholder="Например: Студия у моря"></label>
+                <label class="field"><span>Название</span><textarea id="fmTitle" rows="1" maxlength="60" placeholder="Например: Студия у моря">${e(old ? old.title : '')}</textarea></label>
                 <label class="field"><span id="fmPriceLabel">Цена за сутки, ₽</span><input id="fmPrice" type="number" inputmode="numeric" min="0" value="${old ? old.priceNum : ''}" placeholder="2500"></label>
-                <label class="field"><span>Посёлок, улица, дом</span><input id="fmAddr" maxlength="100" value="${e(old ? old.location : 'Архипо-Осиповка, ')}" placeholder="Архипо-Осиповка, ул. Горная, 12"><small class="form-hint">Начните с посёлка или города — по нему объявление находят те, кто ищет жильё.</small></label>
+                <label class="field"><span>Посёлок, улица, дом</span><textarea id="fmAddr" rows="1" maxlength="100" placeholder="Архипо-Осиповка, ул. Горная, 12">${e(old ? old.location : 'Архипо-Осиповка, ')}</textarea><small class="form-hint">Начните с посёлка или города — по нему объявление находят те, кто ищет жильё.</small></label>
                 <label class="field"><span>Описание</span><textarea id="fmDesc" rows="4" maxlength="800" placeholder="Что есть в жилье, чем оно удобно">${e(old ? old.description : '')}</textarea></label>
-                <label class="field"><span id="fmRoomsLabel">Комнаты и площадь</span><input id="fmRooms" maxlength="40" value="${e(f.rooms || '')}" placeholder="1 комната · 32 м²"></label>
+                <label class="field"><span id="fmRoomsLabel">Комнаты и площадь</span><textarea id="fmRooms" rows="1" maxlength="40" placeholder="1 комната · 32 м²">${e(f.rooms || '')}</textarea></label>
             </div>
 
             <div class="form-block only-rent">
@@ -485,8 +485,8 @@ function openAdForm(editId) {
                     <label class="field"><span>Заезд с</span><input id="fmIn" type="time" value="${e(f.from || '14:00')}"></label>
                     <label class="field"><span>Выезд до</span><input id="fmOut" type="time" value="${e(f.out || '12:00')}"></label>
                 </div>
-                <label class="field"><span>Залог</span><input id="fmDeposit" maxlength="60" value="${e(f.deposit || '')}" placeholder="2000 ₽ или «не нужен»"></label>
-                <label class="field"><span>Как заселиться</span><input id="fmHow" maxlength="120" value="${e(f.how || '')}" placeholder="Встречу лично, ключ в боксе…"></label>
+                <label class="field"><span>Залог</span><textarea id="fmDeposit" rows="1" maxlength="60" placeholder="2000 ₽ или «не нужен»">${e(f.deposit || '')}</textarea></label>
+                <label class="field"><span>Как заселиться</span><textarea id="fmHow" rows="1" maxlength="120" placeholder="Встречу лично, ключ в боксе…">${e(f.how || '')}</textarea></label>
                 <label class="field"><span>Правила (каждое с новой строки)</span><textarea id="fmRules" rows="3" maxlength="400" placeholder="Без вечеринок&#10;Можно с детьми">${e(f.rules || '')}</textarea></label>
             </div>
 
