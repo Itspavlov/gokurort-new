@@ -151,6 +151,63 @@ function verifyRowHTML(acc) {
 // жилья, машины или того, что предлагает, и отправляет фото. Номер и статусы заявок приходят с сервера.
 let verifInfo = null;      // { code, verifs, requests: { housing: '' | 'pending' | 'rejected', ... } }
 let verifDraft = null;     // { kind, photo }: фото выбрано, но ещё не отправлено
+// Номер аккаунта (он же — номер для проверки): нужен в профиле, чтобы люди могли сверить друг друга.
+// Нет в сохранённом аккаунте — спрашиваем сервер один раз и обновляем профиль.
+let _codeAsked = false;
+function myAccountCode() {
+    const acc = typeof getAccount === 'function' ? getAccount() : null;
+    if (!acc || acc.code || _codeAsked) return acc && acc.code ? String(acc.code) : '';
+    _codeAsked = true;
+    fetch(SERVER_URL + '/api/auth/me', { headers: { Authorization: 'Bearer ' + getToken() } })
+        .then((r) => r.json())
+        .then((d) => {
+            const code = d && d.ok && d.user && d.user.code;
+            if (!code) return;
+            const cur = getAccount() || {};
+            try { localStorage.setItem('tell-account', JSON.stringify({ ...cur, code })); } catch (e) {}
+            if (document.getElementById('profileRoot') && typeof renderProfile === 'function') renderProfile();
+        })
+        .catch(() => {});
+    return '';
+}
+
+// Снимок только с камеры устройства — без выбора готового фото из галереи.
+// Так нельзя подсунуть снимок, сгенерированный ИИ: кадр снимается здесь и сейчас.
+function cameraShot(onShot) {
+    const md = navigator.mediaDevices;
+    if (!md || typeof md.getUserMedia !== 'function') {
+        showToast('Камера недоступна. Откройте сайт на телефоне и разрешите доступ к камере');
+        return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'vf-cam';
+    wrap.innerHTML = `<video playsinline autoplay muted></video>
+        <div class="vf-cam-bar"><button type="button" class="ghost-btn" data-cam-cancel>Отмена</button>
+            <button type="button" class="primary-btn" data-cam-shot="1"><i class="fas fa-camera"></i> Снять</button></div>`;
+    document.body.appendChild(wrap);
+    let stream = null;
+    const close = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); wrap.remove(); };
+    md.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false })
+        .then((s) => { stream = s; wrap.querySelector('video').srcObject = s; })
+        .catch(() => { close(); showToast('Не удалось включить камеру. Разрешите доступ к камере в настройках'); });
+    wrap.querySelector('[data-cam-cancel]').onclick = close;
+    wrap.querySelector('[data-cam-shot]').onclick = () => {
+        const v = wrap.querySelector('video');
+        const w = v.videoWidth || 0, h = v.videoHeight || 0;
+        if (!w || !h) { showToast('Камера ещё не готова — подождите секунду'); return; }
+        const scale = Math.min(1, 1280 / Math.max(w, h));
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        // сервер принимает фото до 450 КБ: снижаем качество, пока не поместится
+        let photo = c.toDataURL('image/jpeg', 0.8);
+        for (const q of [0.7, 0.6, 0.5]) { if (photo.length <= 590000) break; photo = c.toDataURL('image/jpeg', q); }
+        close();
+        if (!photo || photo.length > 590000) { showToast('Снимок слишком большой. Попробуйте ещё раз'); return; }
+        if (typeof onShot === 'function') onShot(photo);
+    };
+}
+
 function openVerify() {
     const acc = typeof getAccount === 'function' ? getAccount() : null;
     if (!acc) { showToast('Войдите в аккаунт'); return; }
@@ -187,8 +244,7 @@ function verifPaint(box) {
             <p class="vf-hint"><i class="fas ${k[1]}"></i><span>${k[4]}</span></p>
             <div class="auth-error" id="vfErr"></div>
             <button type="button" class="primary-btn wide-btn" id="vfSend">Отправить на проверку</button>
-            <button type="button" class="ghost-btn wide-btn" id="vfOther">Выбрать другое фото</button>
-            <input type="file" id="vfFile" accept="image/*" hidden>`;
+            <button type="button" class="ghost-btn wide-btn" id="vfOther"><i class="fas fa-camera"></i> Переснять</button>`;
     } else {
         const rows = VERIF_KINDS.map(([k, ic, name, sub, bg]) => {
             const ok = !!vs[k], st = ok ? '' : rq[k];
@@ -207,25 +263,17 @@ function verifPaint(box) {
             </ol>
             <div class="vf-list">${rows}</div>
             <p class="vf-privacy"><i class="fas fa-lock"></i>Фото видит только модератор. После проверки оно удаляется.</p>
-            <input type="file" id="vfFile" accept="image/*" hidden>`;
+            <p class="vf-privacy"><i class="fas fa-camera"></i>Снимок делается камерой прямо в приложении: загрузить готовое фото из галереи нельзя — так подделки через ИИ не проходят.</p>`;
     }
-    const file = box.querySelector('#vfFile');
     let kind = verifDraft ? verifDraft.kind : '';
-    box.querySelectorAll('[data-vf]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.vf; file.value = ''; file.click(); }));
+    // съёмка только камерой: из галереи нельзя
+    const shoot = (k) => {
+        kind = k;
+        cameraShot((photo) => { verifDraft = { kind: k, photo }; verifPaint(box); });
+    };
+    box.querySelectorAll('[data-vf]').forEach((b) => b.addEventListener('click', () => shoot(b.dataset.vf)));
     const other = box.querySelector('#vfOther');
-    if (other) other.addEventListener('click', () => { file.value = ''; file.click(); });
-    file.addEventListener('change', async () => {
-        const f = file.files && file.files[0];
-        if (!f || !kind) return;
-        try {
-            // сервер принимает фото до 450 КБ: уменьшаем, пока не поместится
-            let photo = '';
-            for (const [side, q] of [[1280, 0.8], [1100, 0.72], [900, 0.66], [760, 0.6]]) { photo = await fileToDataURL(f, side, q); if (photo.length <= 590000) break; }
-            if (!photo || photo.length > 590000) { showToast('Фото слишком большое. Попробуйте другое'); return; }
-            verifDraft = { kind, photo };
-            verifPaint(box);
-        } catch (err) { showToast('Не удалось открыть фото'); }
-    });
+    if (other) other.addEventListener('click', () => shoot(kind));
     const send = box.querySelector('#vfSend');
     if (send) send.addEventListener('click', async () => {
         const err = box.querySelector('#vfErr');
@@ -257,6 +305,7 @@ function renderProfile() {
     const p = getProfile();
     const acc = typeof getAccount === 'function' ? getAccount() : null;
     const verified = !!(acc && acc.verified);
+    if (acc && !acc.code) myAccountCode();   // номер аккаунта подтянем с сервера и покажем под именем
     const theme = typeof getTheme === 'function' ? getTheme() : 'sea';
 
     const meta = [p.city ? `<span><i class="fas fa-location-dot"></i>${e(p.city)}</span>` : '', p.phone ? `<span><i class="fas fa-phone"></i>${e(p.phone)}</span>` : ''].join('');
@@ -267,6 +316,7 @@ function renderProfile() {
             <div class="avatar-circle profile-avatar pf-av">${p.avatar ? `<img src="${p.avatar}" alt="">` : '<i class="fas fa-user"></i>'}</div>
             <div class="pf-id">
                 <div class="pf-name"><span class="pf-nick">${e(name)}</span>${verified ? '<i class="fas fa-circle-check pf-check" aria-label="Проверенный хозяин"></i><span class="pf-badge">Проверенный хозяин</span>' : ''}</div>
+                ${acc && acc.code ? `<div class="pf-code" title="Номер аккаунта — по нему вас узнают другие">ID ${e(String(acc.code))}</div>` : ''}
                 ${meta ? `<div class="pf-meta">${meta}</div>` : ''}
                 ${p.about ? `<p class="pf-about">${e(p.about)}</p>` : ''}
             </div>

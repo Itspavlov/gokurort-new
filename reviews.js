@@ -127,6 +127,7 @@ function paintUserProfile() {
             <div class="up-head">
                 <div class="owner-avatar up-avatar" style="background:${e(color)}">${avatar}</div>
                 <div class="up-name">${e(u.name)}${u.verified ? ' <i class="fas fa-circle-check pf-check" aria-label="Проверенный хозяин"></i>' : ''}</div>
+                ${u.code ? `<div class="up-sub up-code" title="Номер аккаунта">ID ${e(String(u.code))}</div>` : ''}
                 ${u.verified ? '<div class="up-sub">Проверенный хозяин</div>' : ''}
                 ${u.since ? `<div class="up-sub">На сайте с ${e(String(u.since))} года</div>` : ''}
                 ${rate}
