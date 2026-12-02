@@ -9,6 +9,16 @@ const SERVER_URL = window.TELL_SERVER_URL ||
     (/onrender\.com$/.test(location.hostname) || location.protocol === 'file:' || location.hostname === 'localhost'
         ? 'https://tell-server.onrender.com'
         : location.origin);
+// Ссылки, которыми люди делятся (приглашения друзей, группы), всегда ведут на основной адрес сайта.
+// Если приложение открыли через www. или по IP, чужая ссылка может не открыться: сертификат выписан на домен.
+const SHARE_ORIGIN = 'https://yugiyugi.ru';
+function shareLink(path) {
+    const dev = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    const base = dev ? location.origin : SHARE_ORIGIN;
+    const p = String(path || '/');
+    return base + (p.charAt(0) === '/' ? p : '/' + p);
+}
+
 // Телефоны сервер отдаёт только вошедшим. Поэтому к чтению объявлений, развлечений, карточек и профилей
 // всегда прикладываем ключ входа, если он есть: иначе вошедший человек получил бы ответ «как гость», без номеров.
 (function authOnReads() {

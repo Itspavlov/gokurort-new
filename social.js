@@ -610,7 +610,7 @@ function openCreateGroupSheet(afterCreate) {
 }
 
 function inviteLink(code) {
-    return location.origin + location.pathname + '?join=' + encodeURIComponent(code);
+    return shareLink('/?join=' + encodeURIComponent(code));
 }
 
 function openInviteSheet(group, afterDone) {

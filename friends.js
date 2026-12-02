@@ -17,8 +17,7 @@ function pendingRef() { try { return localStorage.getItem(REF_KEY) || ''; } catc
 function clearRef() { try { localStorage.removeItem(REF_KEY); } catch (_) {} }
 
 function friendsLink(code) {
-    const base = /^https?:$/.test(location.protocol) && location.hostname !== 'localhost' ? location.origin : 'https://yugiyugi.ru';
-    return base + '/?ref=' + encodeURIComponent(code);
+    return shareLink('/?ref=' + encodeURIComponent(code));
 }
 
 function friendsApi() {
