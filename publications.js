@@ -161,7 +161,7 @@ function pubAdsHTML() {
             open: `openListing('${ad.id}')`,
             extra: !hid ? (typeof pubUnitChipsHTML === 'function' ? pubUnitChipsHTML(ad) : '') + (typeof pubWinterHTML === 'function' ? pubWinterHTML(ad) : '') : '',
             meta: `<span class="ad-status ${hid ? 'off' : 'on'}">${hid ? 'Скрыто' : 'Активно'}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${ad.location ? `<span><i class="fas fa-location-dot"></i>${e(ad.location)}</span>` : ''}`,
-            actions: `${hid ? '' : `<button type="button" onclick="bumpListing('${ad.id}')"><i class="fas fa-arrow-up"></i> Поднять</button>`}<button type="button" onclick="openAdForm('${ad.id}')"><i class="fas fa-pen"></i> Изменить</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
+            actions: `${hid ? '' : `<button type="button" onclick="topListing('${ad.id}')"><i class="fas fa-arrow-up"></i> Поднять в топ</button>`}<button type="button" onclick="openAdForm('${ad.id}')"><i class="fas fa-pen"></i> Изменить</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
         });
     }).join('');
     // снятые с ленты хранятся 90 дней: их видит только хозяин
@@ -171,50 +171,44 @@ function pubAdsHTML() {
         return pubCardHTML({
             img: ad.image, icon: 'fa-image', title: ad.title, price: ad.price, cls: 'pub-arch',
             meta: `<span class="ad-status old">Снято</span>${ad.hiddenAt ? '<span><i class="fas fa-circle-question"></i>Нет подтверждения, что цены и даты актуальны</span>' : ''}${days ? `<span><i class="fas fa-box-archive"></i>Хранится ещё ${days} дн.</span>` : ''}`,
-            actions: `<button type="button" class="rp-main" onclick="republishAd('${ad.id}', this)"><i class="fas fa-rotate-right"></i> Опубликовать снова</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
+            actions: `<button type="button" class="rp-main" onclick="republishAd('${ad.id}', this)"><i class="fas fa-rotate-right"></i> Вернуть в ленту</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
         });
     }).join('') : '';
-    // у хозяина нескольких объявлений: одна кнопка на все (снятые вернутся в ленту, остальные встанут наверх, если прошли сутки)
-    const total = mine.length + arch.length;
-    const bar = total >= 2 ? `<div class="pub-bulk"><button type="button" class="rp-main" id="pubRefreshAll" onclick="refreshAllAds(this)"><i class="fas fa-rotate-right"></i> Обновить все (${total})</button><small>Снятые вернутся в ленту на 7 дней, остальные встанут наверх</small></div>` : '';
-    return bar + active + old;
+    return active + old;
 }
 
-// «Обновить все»: одним нажатием продлить и поднять все свои объявления
-function refreshAllAds(btn) {
-    if (btn) btn.disabled = true;
-    fetch(`${SERVER_URL}/api/listings/mine/refresh`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
-        .then(r => r.json()).then(d => {
-            if (btn) btn.disabled = false;
-            if (d && d.ok) {
-                showToast(d.done
-                    ? (d.skipped ? `Обновлено: ${d.done}. Ещё ${d.skipped} обновлялись меньше суток назад` : `Обновлено объявлений: ${d.done}`)
-                    : 'Все объявления уже обновлялись сегодня. Повторить можно через сутки');
-                if (typeof fetchRemoteAds === 'function') fetchRemoteAds();
-                return;
-            }
-            showToast((d && d.message) || 'Не удалось обновить');
-        }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
-}
-
-// Карточки «Работы», «Поездок», «Развлечений»: «Поднять» (раз в сутки) и «Опубликовать снова» (новые 7 дней)
+// Карточки «Работы», «Поездок», «Развлечений»: «Поднять в топ» (за поднятие от друга) и «Вернуть в ленту» (новые 7 дней)
 function cardLifeAction(id, act, btn) {
-    if (!id || (act !== 'bump' && act !== 'republish')) return;
+    if (!id || (act !== 'top' && act !== 'republish')) return;
     if (btn) btn.disabled = true;
     fetch(`${SERVER_URL}/api/requests/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
         .then(r => r.json()).then(d => {
             if (d && d.ok) {
-                showToast(act === 'bump' ? 'Карточка поднята наверх' : 'Карточка снова в ленте на 7 дней');
+                showToast(act === 'top' ? 'Карточка в топе — сразу после 5 новых' : 'Карточка снова в ленте на 7 дней');
                 if (typeof refreshMyRequests === 'function') refreshMyRequests();
                 return;
             }
             if (btn) btn.disabled = false;
-            const wait = d && d.code === 'BUMP_WAIT' && d.wait && typeof svWait === 'function' ? svWait(d.wait) : '';
-            showToast(wait ? `${act === 'bump' ? 'Поднять' : 'Опубликовать снова'} можно раз в сутки. Через ${wait}` : ((d && d.message) || 'Не удалось выполнить'));
+            if (!publishError(d)) showToast((d && d.message) || 'Не удалось выполнить');
         }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
 }
 
-// «Опубликовать снова»: карточка получает новые 7 дней в ленте и встаёт наверх
+// «Поднять в топ»: тратит поднятие (за друга или приветственное) и ставит карточку сразу после 5 новых
+function topListing(id, btn) {
+    if (btn) btn.disabled = true;
+    fetch(`${SERVER_URL}/api/listings/${encodeURIComponent(id)}/top`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
+        .then(r => r.json()).then(d => {
+            if (d && d.ok) {
+                showToast(d.granted ? 'Карточка в топе. Засчитан друг — у вас новое поднятие!' : 'Карточка в топе — сразу после 5 новых');
+                if (typeof fetchRemoteAds === 'function') fetchRemoteAds();
+                return;
+            }
+            if (btn) btn.disabled = false;
+            if (!publishError(d)) showToast((d && d.message) || 'Не удалось поднять');
+        }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
+}
+
+// «Вернуть в ленту»: карточка получает новые 7 дней в ленте и встаёт наверх
 function republishAd(id, btn) {
     if (btn) btn.disabled = true;
     fetch(`${SERVER_URL}/api/listings/${encodeURIComponent(id)}/republish`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
@@ -225,7 +219,7 @@ function republishAd(id, btn) {
                 return;
             }
             if (btn) btn.disabled = false;
-            showToast(d && d.code === 'BUMP_WAIT' && d.wait && typeof svWait === 'function' ? `Опубликовать снова можно раз в сутки. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось опубликовать'));
+            showToast((d && d.message) || 'Не удалось опубликовать');
         }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
 }
 
@@ -241,7 +235,7 @@ function pubReqCardHTML(r) {
     else if (r.section === 'work' && r.art && typeof artKnown === 'function' && artKnown(r.art) && typeof artSrc === 'function') img = artSrc(r.art);
     const title = r.title || (housing ? 'Запрос на жильё' : 'Без названия');
     const price = r.budget ? (seek && r.section !== 'work' ? 'до ' : '') + Number(r.budget).toLocaleString('ru-RU') + ' ₽' : '';
-    // карточки «Работы», «Поездок», «Развлечений» живут как жильё: 7 дней в ленте, «Поднять» раз в сутки, потом «Снято» на 90 дней
+    // карточки «Работы», «Поездок», «Развлечений» живут как жильё: 7 дней в ленте, «Поднять в топ», потом «Снято» на 90 дней
     const card = !housing;
     const st = r.status !== 'active' ? (card && r.status === 'expired' ? 'Снято' : ((typeof REQ_STATUS !== 'undefined' && REQ_STATUS[r.status]) || '')) : (seek ? 'Ищет' : 'Предлагает');
     const place = [r.city, housing ? r.district : ''].filter(Boolean).join(', ');
@@ -250,11 +244,11 @@ function pubReqCardHTML(r) {
     const meta = `<span class="req-kind ${r.status !== 'active' ? 'off' : (seek ? 'seek' : 'offer')}">${e(st)}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${keep ? `<span><i class="fas fa-box-archive"></i>Хранится ещё ${keep} дн.</span>` : ''}${place ? `<span><i class="fas fa-location-dot"></i>${e(place)}</span>` : ''}`;
     let act = '';
     if (r.status === 'active') {
-        act = (housing ? `<button type="button" data-act="options"><i class="fas fa-house-circle-check"></i> Варианты${r.matchCount ? ': ' + r.matchCount : ''}</button>` : `<button type="button" data-act="bump"><i class="fas fa-arrow-up"></i> Поднять</button>`)
+        act = (housing ? `<button type="button" data-act="options"><i class="fas fa-house-circle-check"></i> Варианты${r.matchCount ? ': ' + r.matchCount : ''}</button>` : `<button type="button" data-act="top"><i class="fas fa-arrow-up"></i> Поднять в топ</button>`)
             + `<button type="button" data-act="edit"><i class="fas fa-pen"></i> Изменить</button>`
             + (housing ? '' : `<button type="button" data-act="closed">Закрыть</button>`);
     }
-    else if (card) act = `<button type="button" class="rp-main" data-act="republish"><i class="fas fa-rotate-right"></i> Опубликовать снова</button>`;
+    else if (card) act = `<button type="button" class="rp-main" data-act="republish"><i class="fas fa-rotate-right"></i> Вернуть в ленту</button>`;
     else act = `<button type="button" data-act="again"><i class="fas fa-rotate-right"></i> Публиковать снова</button>`;
     act += `<button type="button" class="req-del-btn" data-act="delete" aria-label="Удалить"><i class="fas fa-trash"></i><span hidden>Удалить</span></button>`;
     return pubCardHTML({ img, icon, title, price, meta, actions: act, cls: 'req-card pub-rq', attrs: ` data-rid="${e(r.id)}"` });
@@ -344,7 +338,7 @@ document.addEventListener('click', (ev) => {
         return;
     }
     if (ev.target.closest('#pubReqs')) {
-        const life = ev.target.closest('.pub-rq [data-act="bump"], .pub-rq [data-act="republish"]');
+        const life = ev.target.closest('.pub-rq [data-act="top"], .pub-rq [data-act="republish"]');
         if (life) { cardLifeAction(life.closest('.pub-rq').dataset.rid, life.dataset.act, life); return; }
         const again = ev.target.closest('.pub-rq [data-act="again"]');
         if (again) {          // закрытую карточку публикуем заново: форма открывается с прежними данными

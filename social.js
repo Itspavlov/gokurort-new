@@ -1531,7 +1531,7 @@ async function fitPhoto(src, maxBytes) {
 }
 
 // ---------- публикация ----------
-async function publishAd(ad, remoteId, done) {
+async function publishAd(ad, remoteId, done, force) {
     ensureLogin(async () => {
         showToast('Публикую объявление...');
         try {
@@ -1553,6 +1553,7 @@ async function publishAd(ad, remoteId, done) {
             if (avatar && avatar.length * 0.75 > 110000) avatar = await fitPhoto(avatar, 110000) || '';
 
             const body = { id: remoteId || undefined, ad: { ...ad, photos, thumb }, profile: { phone: prof.phone || '', about: prof.about || '', avatar } };
+            if (force) body.force = true;
             delete body.ad.id; delete body.ad.mine;
             const res = await fetch(`${SERVER_URL}/api/listings`, {
                 method: 'POST',
@@ -1563,7 +1564,11 @@ async function publishAd(ad, remoteId, done) {
             try { data = await res.json(); } catch (e) {}
             if (!res.ok || !data || !data.ok) {
                 if (res.status === 401) { clearSession(); showToast('Сессия истекла. Войдите снова.'); }
-                else showToast((data && data.message) || 'Не удалось опубликовать');
+                // дубль или лимит: показываем понятное окно (можно опубликовать с force или открыть старое)
+                else if (!publishError(data, {
+                    force: () => publishAd(ad, remoteId, done, true),
+                    edit: () => { if (data && data.existingId && typeof openAdForm === 'function') openAdForm(data.existingId); }
+                })) showToast((data && data.message) || 'Не удалось опубликовать');
                 done(false);
                 return;
             }

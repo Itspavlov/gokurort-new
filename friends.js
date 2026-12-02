@@ -29,23 +29,38 @@ const FR_SECTIONS = [['housing', 'Жильё'], ['work', 'Работа'], ['trip
 
 function friendsHTML(d) {
     const e = escapeHtml;
-    const max = d.maxFriends || 5;
-    const dots = Array.from({ length: max }, (_, i) => `<i class="${i < d.counted ? 'on' : ''}"></i>`).join('');
+    const per = d.friendsPerBump || 5, maxB = d.maxFriendBumps || 3;
+    const scale = Math.max(0, Math.min(per, d.friendScale || 0));
+    const fromFriends = d.bumpsFromFriends || 0;
+    const dots = Array.from({ length: per }, (_, i) => `<i class="${i < scale ? 'on' : ''}"></i>`).join('');
     const rows = d.friends.length
         ? d.friends.map(f => `<div class="fr-row"><span class="chat-avatar" data-avn="${avEsc(f.name)}" style="background:${dmColor(f.name)}">${avInner(f.name)}</span>
-            <b>${e(f.name)}</b><small class="${f.counted ? 'ok' : ''}">${f.counted ? 'засчитан, +1 в день' : (f.done ? 'опубликовал, но больше 5 не засчитываем' : 'ждём первую карточку')}</small></div>`).join('')
+            <b>${e(f.name)}</b><small class="${f.done ? 'ok' : ''}">${f.done ? 'засчитан' : 'ждём первую карточку'}</small></div>`).join('')
         : '<p class="pf-empty">Пока никого. Отправьте ссылку другу.</p>';
-    const lim = FR_SECTIONS.map(([k, t]) => { const q = d.quotas[k]; return `<div class="fr-lim"><span>${t}</span><b>${q.used} из ${q.limit}</b></div>`; }).join('');
+    const fmtWait = (ms) => {
+        const m = Math.ceil(ms / 60000), h = Math.floor(m / 60), mm = m % 60;
+        return h ? h + ' ч' + (mm ? ' ' + mm + ' мин' : '') : m + ' мин';
+    };
+    const left = per - scale;
+    const hint = scale >= per
+        ? '🎉 Вы получили поднятие в топ!'
+        : 'Пригласите ещё ' + left + ' ' + (left === 1 ? 'друга' : 'друзей') + ' — получите поднятие в топ';
     return `
-        <p class="auth-note">Отправьте ссылку другу. Когда он зарегистрируется и опубликует любую карточку, у вас станет на одну публикацию в день больше в каждом разделе. Засчитывается до ${max} друзей, максимум ${d.cap} карточек в день на раздел.</p>
+        <p class="auth-note">Отправьте ссылку другу. Когда он зарегистрируется и опубликует первую карточку, шкала растёт: ${per} друзей — одно поднятие в топ.</p>
         <div class="fr-link"><input type="text" readonly id="frLink" value="${e(friendsLink(d.code))}" aria-label="Ваша ссылка"><button type="button" class="primary-btn" id="frCopy">Скопировать</button></div>
         ${navigator.share ? '<button type="button" class="ghost-btn wide-btn" id="frShare" style="margin-top:8px"><i class="fas fa-share-nodes"></i> Поделиться</button>' : ''}
-        <div class="fr-prog"><span>Засчитано друзей: <b>${d.counted} из ${max}</b></span><div class="fr-dots">${dots}</div></div>
+        <div class="fr-prog"><span>Друзей в этом цикле: <b>${scale} из ${per}</b></span><div class="fr-dots">${dots}</div></div>
+        <p class="auth-note">${hint}</p>
+        <div class="fr-lims">
+            <div class="fr-lim"><span>Поднятий в запасе</span><b>${fromFriends}${fromFriends >= maxB ? ' · максимум' : ''}</b></div>
+            ${d.welcomeBump ? '<div class="fr-lim"><span>Приветственный бонус</span><b>1 поднятие</b></div>' : ''}
+            <div class="fr-lim"><span>Объявлений</span><b>${d.cardsCount || 0} из ${d.maxCards || 20}</b></div>
+            <div class="fr-lim"><span>Следующая публикация</span><b>${d.cooldownMs > 0 ? 'через ' + fmtWait(d.cooldownMs) : 'можно сейчас'}</b></div>
+        </div>
+        ${fromFriends >= maxB ? `<p class="auth-note">Максимум ${maxB} поднятия. Потратьте одно, чтобы получить следующее.</p>` : ''}
         <div class="form-h" style="margin:16px 2px 6px">Друзья</div>
         <div class="fr-list">${rows}</div>
-        <div class="form-h" style="margin:16px 2px 6px">Ваш лимит на сегодня</div>
-        <div class="fr-lims">${lim}</div>
-        <p class="auth-note" style="margin-top:10px">Правка карточки и «Опубликовать снова» лимит не тратят.</p>`;
+        <p class="auth-note" style="margin-top:10px">Поднятие в топ ставит карточку сразу после 5 самых новых. Правка и «Вернуть в ленту» поднятие не тратят.</p>`;
 }
 
 function openFriends() {
@@ -74,15 +89,28 @@ function openFriends() {
         if (sh) sh.onclick = () => navigator.share({ title: 'YuGi YuGi', text: 'Жильё, работа, поездки и развлечения у моря. Заходи!', url: link }).catch(() => {});
         el.querySelector('#frLink').addEventListener('focus', (ev) => ev.target.select());
         const badge = document.getElementById('rowFriendsCount');
-        if (badge) { badge.textContent = d.counted + '/' + (d.maxFriends || 5); badge.hidden = false; }
+        if (badge) { const per = d.friendsPerBump || 5; badge.textContent = (d.friendScale || 0) + '/' + per; badge.hidden = false; }
     });
 }
 
-// счётчик «2/5» на плашке в профиле
+// счётчик «N/5» на плашке в профиле + строка про поднятия в топ и приветственный бонус
 function refreshFriendsBadge() {
     const badge = document.getElementById('rowFriendsCount');
-    if (!badge || !getToken() || !getAccount()) return;
-    friendsApi().then(d => { if (d && d.ok && badge.isConnected) { badge.textContent = d.counted + '/' + (d.maxFriends || 5); badge.hidden = false; } });
+    const row = document.getElementById('rowBumps'), txt = document.getElementById('rowBumpsText');
+    if ((!badge && !row) || !getToken() || !getAccount()) return;
+    friendsApi().then(d => {
+        if (!d || !d.ok) return;
+        const per = d.friendsPerBump || 5;
+        if (badge && badge.isConnected) { badge.textContent = (d.friendScale || 0) + '/' + per; badge.hidden = false; }
+        if (row && row.isConnected && txt) {
+            const n = d.bumpsFromFriends || 0;
+            const parts = [];
+            if (n > 0) parts.push('Поднятий в топ: ' + n);
+            if (d.welcomeBump) parts.push('🎁 Приветственный бонус: 1 поднятие');
+            if (parts.length) { txt.textContent = parts.join(' · '); row.hidden = false; }
+            else row.hidden = true;
+        }
+    });
 }
 if (typeof renderProfile === 'function') {
     const _renderProfileFriends = renderProfile;

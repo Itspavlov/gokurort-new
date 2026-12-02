@@ -9,6 +9,35 @@ const SERVER_URL = window.TELL_SERVER_URL ||
     (/onrender\.com$/.test(location.hostname) || location.protocol === 'file:' || location.hostname === 'localhost'
         ? 'https://tell-server.onrender.com'
         : location.origin);
+// Ответы про дубли, лимиты и поднятия: показываем понятное сообщение и, если можно, даём выбор.
+// opts.force — повторить публикацию с force:true («это другая карточка»), opts.edit — открыть старое.
+function publishError(d, opts) {
+    if (!d) return false;
+    if (d.code === 'DUPLICATE_EXACT') {
+        showToast('Такое объявление уже есть');
+        if (opts && typeof opts.edit === 'function') setTimeout(opts.edit, 50);
+        return true;
+    }
+    if (d.code === 'DUPLICATE_SIMILAR') {
+        const e = escapeHtml, title = e(d.existingTitle || 'ваше объявление');
+        openSheet('Похоже на ваше объявление', `
+            <p class="auth-note">«${title}». Это та же самая карточка?</p>
+            <button type="button" class="primary-btn wide-btn" id="dupForce"><i class="fas fa-check"></i> Это другая — опубликовать</button>
+            <button type="button" class="ghost-btn wide-btn" id="dupEdit" style="margin-top:8px"><i class="fas fa-pen"></i> Отредактировать старое</button>`, (el) => {
+            el.querySelector('#dupForce').onclick = () => { closeSheet(); if (opts && typeof opts.force === 'function') opts.force(); };
+            el.querySelector('#dupEdit').onclick = () => { closeSheet(); if (opts && typeof opts.edit === 'function') opts.edit(); };
+        });
+        return true;
+    }
+    if (d.code === 'NO_BUMPS') { showToast(d.message || 'Поднятий нет. Пригласите друзей'); return true; }
+    return false;
+}
+
+// Бейдж «В топе» для карточки, поднятой в топ
+function topBadge(x) {
+    return x && x.topped ? '<span class="top-badge"><i class="fas fa-arrow-up"></i> В топе</span>' : '';
+}
+
 // Ссылки, которыми люди делятся (приглашения друзей, группы), всегда ведут на основной адрес сайта.
 // Если приложение открыли через www. или по IP, чужая ссылка может не открыться: сертификат выписан на домен.
 const SHARE_ORIGIN = 'https://yugiyugi.ru';
@@ -1015,7 +1044,7 @@ function renderFeatured() {
                 ${adBadgesHTML(ad)}
             </div>
             <div class="ad-card-body">
-                <div class="ad-card-price"><span class="acp-v">${escapeHtml(ad.price)}</span>${typeof ratingBadge === 'function' ? ratingBadge(ad) : ''}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units" title="${unitsWord(ad.unitsCount)}" aria-label="${unitsWord(ad.unitsCount)}"><i class="fas fa-layer-group"></i>${ad.unitsCount}</span>` : ''}</div>
+                <div class="ad-card-price"><span class="acp-v">${escapeHtml(ad.price)}</span>${typeof ratingBadge === 'function' ? ratingBadge(ad) : ''}${typeof topBadge === 'function' ? topBadge(ad) : ''}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units" title="${unitsWord(ad.unitsCount)}" aria-label="${unitsWord(ad.unitsCount)}"><i class="fas fa-layer-group"></i>${ad.unitsCount}</span>` : ''}</div>
                 <div class="ad-card-title">${escapeHtml(ad.title)}</div>
                 <div class="ad-card-loc"><i class="fas fa-map-marker-alt"></i><span>${escapeHtml(adTownOnly(ad.location))}</span></div>
             </div>

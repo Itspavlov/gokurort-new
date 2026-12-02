@@ -2,6 +2,7 @@
 // REQUESTS.JS — «Ищут / Предлагают», запросы арендаторов и счётчик объявлений.
 // Все ограничения (пауза между запросами, дневной лимит карточек) проверяет сервер;
 // здесь только показ таймера и счётчика.
+let rqForceNext = false;   // «это другая карточка»: следующая отправка идёт с force:true
 // ============================================
 let reqList = [];
 let reqListSec = '';                 // раздел, которому принадлежит reqList
@@ -179,7 +180,7 @@ function cardHTML(r) {
     let price = work ? rqSalary(r) : '';
     if (!price && r.budget) price = `${seek && !work ? 'до ' : ''}${rubFmt(r.budget)} ₽`;
     const pay = work && !seek && r.payPeriod && PAY_LABELS[r.payPeriod] ? `Выплата ${PAY_LABELS[r.payPeriod]}` : '';
-    const priceHTML = price ? `<span class="sv-t-price"><b>${e(price)}</b>${pay ? `<small>${e(pay)}</small>` : ''}</span>`
+    const priceHTML = price ? `<span class="sv-t-price"><b>${e(price)}</b>${pay ? `<small>${e(pay)}</small>` : ''}</span>${typeof topBadge === 'function' ? topBadge(r) : ''}`
         : `<span class="sv-t-price ask"><small>${r.negotiable ? (work ? 'Оплата договорная' : 'Цена договорная') : ''}</small>${pay ? `<small>${e(pay)}</small>` : ''}</span>`;
     const delBtn = `<button type="button" class="sv-cta req-del-btn" data-act="delete"><i class="fas fa-trash"></i><span>Удалить</span></button>`;
     // точка на карте: есть адрес с подсказок — показываем кнопку, как у развлечений
@@ -653,13 +654,14 @@ function openRequestSheet(edit) {
                 err.textContent = '';
                 btn.disabled = true;
                 const body = { category: v('#rqCat'), city: v('#rqCity'), district: v('#rqDistrict'), dateFrom: from, dateTo: to, guests: v('#rqGuests'), budget: v('#rqBudget'), pets: el.querySelector('#rqPets').checked, sea, text: v('#rqText') };
+                if (rqForceNext) { body.force = true; rqForceNext = false; }
                 const url = reqEditing ? `${SERVER_URL}/api/requests/${encodeURIComponent(reqEditing.id)}` : `${SERVER_URL}/api/requests`;
                 fetch(url, { method: 'POST', headers: reqAuthHeaders(), body: JSON.stringify(body) }).then(async (x) => {
                     let d = null; try { d = await x.json(); } catch (_) {}
                     if (x.status === 401) { clearSession(); err.textContent = 'Сессия истекла. Войдите снова.'; return; }
                     if (!d || !d.ok) {
                         if (d && d.code === 'REQUEST_WAIT') setCooldown(d.wait || 60);
-                        err.textContent = (d && d.message) || 'Не удалось отправить';
+                        if (!publishError(d, { force: () => { rqForceNext = true; btn.click(); } })) err.textContent = (d && d.message) || 'Не удалось отправить';
                         label();
                         return;
                     }
@@ -708,7 +710,7 @@ function openCardSheet(kind, edit, prefill) {
         const tripsOn = section === 'trips', work = section === 'work', salOn = work && kind === 'offer', phoneOn = work || (section === 'trips' && kind === 'offer');
         const cfg = sec[kind], e = escapeHtml, v0 = r || (prefill ? { ...prefill, dateFrom: prefill.dateFrom && prefill.dateFrom >= todayISO() ? prefill.dateFrom : '' } : {});
         openSheet(r ? 'Изменить карточку' : cfg.head, `
-            <p class="auth-note" style="margin:0 4px 12px">Карточка 7 дней в ленте, раз в сутки её можно поднять наверх. Потом она уходит в «Снято», и её можно опубликовать снова. Откликаются личным сообщением.</p>
+            <p class="auth-note" style="margin:0 4px 12px">Карточка 7 дней в ленте. Поднять её в топ можно за поднятие от друзей. Потом она уходит в «Снято», и её можно вернуть в ленту. Откликаются личным сообщением.</p>
             <label class="field"><span>Заголовок</span><textarea id="cdTitle" rows="1" maxlength="80" placeholder="${e(cfg.ph)}">${e(v0.title || '')}</textarea></label>
             <label class="field addr-field"><span>Город или место (необязательно)</span><textarea id="cdCity" rows="1" maxlength="60" placeholder="Улица и дом">${e(v0.city || (r ? '' : 'Архипо-Осиповка, '))}</textarea><div class="addr-sug" data-addr-sug hidden></div></label>
             <div class="addr-tools"><button type="button" class="ghost-btn small" data-addr-map><i class="fas fa-map-location-dot"></i> Указать точку на карте</button><span class="pick-dist" id="cdPointTip"></span></div>
@@ -820,6 +822,7 @@ function openCardSheet(kind, edit, prefill) {
                 err.textContent = '';
                 btn.disabled = true;
                 const body = { section, kind, title: v('#cdTitle'), city: v('#cdCity'), dateFrom: v('#cdDate'), guests: v('#cdSeats'), budget: v('#cdPrice'), negotiable: !!(neg && neg.checked), text: v('#cdText'), coords };
+                if (rqForceNext) { body.force = true; rqForceNext = false; }
                 if (carOn) body.photos = cars.map(c => c.id);
                 if (tripsOn) { body.vehicle = vehicle; body.animal = !!(el.querySelector('#cdAnimal') || {}).checked; body.luggage = !!(el.querySelector('#cdLuggage') || {}).checked; }
                 if (phoneOn) { body.phone = v('#cdPhone'); body.hidePhone = !!(el.querySelector('#cdHidePhone') || {}).checked; }
@@ -830,7 +833,7 @@ function openCardSheet(kind, edit, prefill) {
                     if (x.status === 401) { clearSession(); err.textContent = 'Сессия истекла. Войдите снова.'; return; }
                     if (!d || !d.ok) {
                         if (d && d.code === 'REQUEST_WAIT') setCooldown(d.wait || 60);
-                        err.textContent = (d && d.message) || 'Не удалось отправить';
+                        if (!publishError(d, { force: () => { rqForceNext = true; btn.click(); } })) err.textContent = (d && d.message) || 'Не удалось отправить';
                         label();
                         return;
                     }

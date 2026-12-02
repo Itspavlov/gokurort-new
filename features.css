@@ -922,3 +922,7 @@
 .switch i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
 .switch.on{background:#2FA66A}.switch.on i{transform:translateX(20px)}
 .notify-test{align-self:flex-start;border:0;background:none;color:inherit;opacity:.75;font:inherit;font-size:13px;padding:4px 0;cursor:pointer;text-decoration:underline}
+
+/* ===== Бейдж «В топе» (поднятие от друзей) ===== */
+.top-badge{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,#FFC46B,#F09A33);color:#2a1600;font-size:11px;font-weight:700;line-height:1.5;vertical-align:middle;white-space:nowrap}
+.top-badge i{font-size:9px}

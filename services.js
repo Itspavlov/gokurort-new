@@ -24,7 +24,7 @@ const svWait = (sec) => { const h = Math.floor(sec / 3600), m = Math.ceil((sec %
 function serviceCardHTML(s, mine) {
     const e = escapeHtml;
     const thumb = s.thumb ? `<img src="${e(s.thumb)}" alt="" loading="lazy">` : '<i class="fas fa-image"></i>';
-    // свои карточки: срок в ленте как у жилья (7 дней), «Поднять» раз в сутки, снятую можно опубликовать снова
+    // свои карточки: срок в ленте как у жилья (7 дней), «Поднять в топ» за поднятие от друзей, снятую можно вернуть в ленту
     const arch = s.status === 'archived';
     const left = mine && !arch && typeof pubLeft === 'function' ? pubLeft(s) : '';
     const keep = mine && arch && s.purgeAt ? Math.max(1, Math.ceil((s.purgeAt - Date.now()) / 864e5)) : 0;
@@ -38,7 +38,7 @@ function serviceCardHTML(s, mine) {
             <div class="sv-thumb">${thumb}${s.photoCount > 1 ? `<em>${s.photoCount}</em>` : ''}</div>
             <div class="sv-info">
                 <b class="sv-title">${e(s.title)}</b>
-                <span class="sv-price">${e(svPrice(s))}</span>
+                <span class="sv-price">${e(svPrice(s))}</span>${typeof topBadge === 'function' ? topBadge(s) : ''}
                 <small class="sv-meta"><span>${e(SV_TAGS[s.tag] || '')}</span>${s.city ? `<span><i class="fas fa-location-dot"></i>${e(s.city)}</span>` : ''}</small>
                 ${life}
             </div>
@@ -570,16 +570,16 @@ function afterServiceChange() {
 
 // ---------- действия ----------
 function bumpService(id) {
-    svApi('/api/services/' + encodeURIComponent(id) + '/bump', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
-        if (d && d.ok) { closeSheet(); showToast('Карточка поднята наверх'); afterServiceChange(); return; }
-        showToast(d && d.code === 'BUMP_WAIT' && d.wait ? `Поднять можно раз в сутки. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось поднять'));
+    svApi('/api/services/' + encodeURIComponent(id) + '/top', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
+        if (d && d.ok) { closeSheet(); showToast(d.granted ? 'Карточка в топе. Засчитан друг — у вас новое поднятие!' : 'Карточка в топе — сразу после 5 новых'); afterServiceChange(); return; }
+        if (!publishError(d)) showToast((d && d.message) || 'Не удалось поднять');
     }).catch(() => showToast('Нет связи с сервером'));
 }
-// «Опубликовать снова»: снятая карточка возвращается в ленту на 7 дней
+// «Вернуть в ленту»: снятая карточка возвращается в ленту на 7 дней
 function republishService(id) {
     svApi('/api/services/' + encodeURIComponent(id) + '/republish', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
         if (d && d.ok) { closeSheet(); showToast('Карточка снова в ленте на 7 дней'); afterServiceChange(); return; }
-        showToast(d && d.code === 'BUMP_WAIT' && d.wait ? `Опубликовать снова можно раз в сутки. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось опубликовать'));
+        showToast((d && d.message) || 'Не удалось опубликовать');
     }).catch(() => showToast('Нет связи с сервером'));
 }
 function deleteService(id) {
@@ -604,9 +604,9 @@ function openServiceFlow() {
     loginRequired(() => loadMyServices(() => {
         if (!myServices.length) { openServiceEditor(); return; }
         const rows = myServices.slice(0, SV_MAX).map(s => chooserRow(s.thumb, s.title, svPrice(s),
-            (s.status === 'archived' ? `<button type="button" class="rp-main" data-sv="repub" data-id="${escapeHtml(s.id)}">Опубликовать снова</button>` : `<button type="button" class="rp-main" data-sv="bump" data-id="${escapeHtml(s.id)}">Поднять</button>`) + `<button type="button" data-sv="edit" data-id="${escapeHtml(s.id)}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('');
+            (s.status === 'archived' ? `<button type="button" class="rp-main" data-sv="repub" data-id="${escapeHtml(s.id)}">Вернуть в ленту</button>` : `<button type="button" class="rp-main" data-sv="bump" data-id="${escapeHtml(s.id)}">Поднять в топ</button>`) + `<button type="button" data-sv="edit" data-id="${escapeHtml(s.id)}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('');
         openSheet('Предлагаю развлечение', `
-            <p class="auth-note" style="margin:0 4px 12px">У вас уже есть развлечения. Поднимите карточку наверх (раз в сутки), опубликуйте снятую снова или создайте новую.</p>
+            <p class="auth-note" style="margin:0 4px 12px">У вас уже есть развлечения. Поднимите карточку в топ (за поднятие от друзей), верните снятую в ленту или создайте новую.</p>
             <div class="rp-list">${rows}</div>
             ${myServices.length < SV_MAX ? '<button type="button" class="primary-btn wide-btn" data-sv="new"><i class="fas fa-plus"></i> Создать новую карточку</button>' : '<p class="auth-note" style="margin:8px 4px 0">Достигнут предел: 10 карточек. Удалите ненужную во вкладке «Мои публикации».</p>'}`);
     }));
@@ -644,19 +644,19 @@ openAdForm = function (editId) {
     const arch = typeof myArchived !== 'undefined' ? myArchived : [];
     if (!mine.length && !arch.length) return _openAdFormSv.apply(this, arguments);
     const rows = mine.slice(0, 6).map(a => chooserRow(a.image || (a.photos && a.photos[0]) || '', a.title, a.price || '',
-        `<button type="button" class="rp-main" data-ad-bump="${escapeHtml(String(a.id))}">Поднять</button><button type="button" data-ad-edit="${escapeHtml(String(a.id))}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('')
+        `<button type="button" class="rp-main" data-ad-bump="${escapeHtml(String(a.id))}">Поднять в топ</button><button type="button" data-ad-edit="${escapeHtml(String(a.id))}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('')
         + arch.slice(0, 6).map(a => chooserRow(a.image || '', a.title, 'Снято с ленты',
-        `<button type="button" class="rp-main" data-ad-again="${escapeHtml(String(a.id))}">Опубликовать снова</button>`)).join('');
+        `<button type="button" class="rp-main" data-ad-again="${escapeHtml(String(a.id))}">Вернуть в ленту</button>`)).join('');
     openSheet('Сдать жильё', `
-        <p class="auth-note" style="margin:0 4px 12px">Вы уже публиковали жильё. Поднимите его наверх ленты (раз в сутки), опубликуйте снятое снова или добавьте новое.</p>
+        <p class="auth-note" style="margin:0 4px 12px">Вы уже публиковали жильё. Поднимите объявление в топ, верните снятое в ленту или добавьте новое.</p>
         <div class="rp-list">${rows}</div>
         <button type="button" class="primary-btn wide-btn" data-ad-new><i class="fas fa-plus"></i> Добавить новое жильё</button>`);
 };
 
 function bumpListing(id) {
-    svApi('/api/listings/' + encodeURIComponent(id) + '/bump', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
-        if (d && d.ok) { closeSheet(); showToast('Объявление поднято наверх'); if (typeof fetchRemoteAds === 'function') fetchRemoteAds(); return; }
-        showToast(d && d.code === 'BUMP_WAIT' && d.wait ? `Поднять можно раз в сутки. Через ${svWait(d.wait)}` : ((d && d.message) || 'Не удалось поднять'));
+    svApi('/api/listings/' + encodeURIComponent(id) + '/top', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
+        if (d && d.ok) { closeSheet(); showToast(d.granted ? 'Объявление в топе. Засчитан друг — у вас новое поднятие!' : 'Объявление в топе — сразу после 5 новых'); if (typeof fetchRemoteAds === 'function') fetchRemoteAds(); return; }
+        if (!publishError(d)) showToast((d && d.message) || 'Не удалось поднять');
     }).catch(() => showToast('Нет связи с сервером'));
 }
 
