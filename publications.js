@@ -153,7 +153,7 @@ function pubAdsHTML() {
             img: ad.image, icon: 'fa-image', title: ad.title, price: ad.price,
             open: `openListing('${ad.id}')`,
             extra: !hid ? (typeof pubUnitChipsHTML === 'function' ? pubUnitChipsHTML(ad) : '') + (typeof pubWinterHTML === 'function' ? pubWinterHTML(ad) : '') : '',
-            meta: `<span class="ad-status ${hid ? 'off' : 'on'}">${hid ? 'Скрыто' : 'Активно'}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${ad.location ? `<span><i class="fas fa-location-dot"></i>${e(ad.location)}</span>` : ''}`,
+            meta: `<span class="ad-status ${hid ? 'off' : (ad.pending ? 'wait' : 'on')}">${hid ? 'Скрыто' : (ad.pending ? 'На модерации' : 'Активно')}</span>${ad.pending ? '<span><i class="fas fa-shield-halved"></i>Видна только вам</span>' : ''}${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${ad.location ? `<span><i class="fas fa-location-dot"></i>${e(ad.location)}</span>` : ''}`,
             actions: `${hid ? '' : ''}<button type="button" onclick="openAdForm('${ad.id}')"><i class="fas fa-pen"></i> Изменить</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
         });
     }).join('');

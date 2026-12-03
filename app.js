@@ -1031,7 +1031,7 @@ function renderFeatured() {
     if (list.dataset.sig === sig && list.children.length) return;
     list.dataset.sig = sig;
     list.innerHTML = hot.map(ad => `
-        <div class="ad-card" onclick="openListing('${ad.id}')">
+        <div class="ad-card${ad.pending ? ' ad-pending' : ''}" onclick="openListing('${ad.id}')">${ad.pending ? '<div class="ad-pending-badge"><i class="fas fa-shield-halved"></i> На модерации · видна только вам</div>' : ''}
             <div class="ad-card-img">
                 ${adImg(ad)}
                 ${adBadgesHTML(ad)}
