@@ -28,7 +28,7 @@ function setUnread(n) { inboxUnread = Math.max(0, Number(n) || 0); paintBell(); 
 // «Сообщения» — личные, групповые, ответы и приглашения; «Мои публикации» — то, что происходит с вашими объявлениями и карточками
 let inboxItems = [];
 const NAV_MSG_KINDS = ['dm', 'group', 'reply', 'invite'];
-const NAV_PUB_KINDS = ['offer', 'match', 'request', 'review', 'listing', 'dviz'];
+const NAV_PUB_KINDS = ['offer', 'match', 'request', 'review', 'listing'];
 const NAV_CACHE = 'yy-navcache';
 const bellCount = () => inboxItems.reduce((n, it) => n + (!it.read && !NAV_MSG_KINDS.includes(it.kind) ? (it.count || 1) : 0), 0);
 const navCount = (kinds) => inboxItems.reduce((n, it) => n + (!it.read && kinds.includes(it.kind) ? (it.count || 1) : 0), 0);

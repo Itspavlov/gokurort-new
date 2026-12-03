@@ -266,7 +266,6 @@ document.addEventListener('click', (ev) => {
     const name = nameEl ? (nameEl.firstChild && nameEl.firstChild.nodeType === 3 ? nameEl.firstChild.textContent : nameEl.textContent).trim() : '';
     if (!name || name === 'Вы') return;                         // свою карточку открывать как обычно
     ev.stopPropagation(); ev.preventDefault();
-    if (typeof closeDvizComments === 'function' && t.closest('.dv-comment')) closeDvizComments();
     openUserProfile({ name });
 }, true);
 

@@ -303,7 +303,7 @@ function closeDmChat() {
     const screen = document.getElementById('group-screen');
     if (screen) screen.style.display = 'none';
     const back = window._dmReturn; window._dmReturn = null;
-    if (back === 'svc' && typeof openDvizScreen === 'function') { openDvizScreen('svc'); return; }
+    if (back === 'svc') { openGroup('services'); return; }
     switchTab('messages', false);
 }
 

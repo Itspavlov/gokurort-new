@@ -3,7 +3,7 @@
 // SAFETY.JS — то, без чего нельзя в магазины приложений:
 // жалобы на любой материал, блокировка пользователей (с фильтрацией лент),
 // удаление аккаунта, согласие с документами, поддержка.
-// Подключается после social.js, reviews.js, services.js, dviz.js.
+// Подключается после social.js, reviews.js, services.js.
 // ============================================
 (function () {
     const e = (s) => (typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -58,7 +58,7 @@
     function refreshFeeds() {
         try { if (typeof fetchRemoteAds === 'function') fetchRemoteAds(); } catch (err) {}
         try { if (typeof renderDialogs === 'function') renderDialogs(); } catch (err) {}
-        for (const fn of ['loadDviz', 'loadRequests', 'loadServices', 'renderRequestsFeed']) { try { if (typeof window[fn] === 'function') window[fn](); } catch (err) {} }
+        for (const fn of ['loadRequests', 'loadServices', 'renderRequestsFeed']) { try { if (typeof window[fn] === 'function') window[fn](); } catch (err) {} }
     }
 
     SF.isBlocked = (userOrName) => {
@@ -78,13 +78,13 @@
     };
 
     // лента: убираем публикации заблокированных из ответов сервера (объявления, развлечения, поиски, запросы)
-    const FEEDS = { listings: 'listings', services: 'services', dviz: 'events', requests: 'requests' };
+    const FEEDS = { listings: 'listings', services: 'services', requests: 'requests' };
     window.fetch = async function (input, init) {
         const res = await _fetch(input, init);
         try {
             if (!SF.ids.size) return res;
             const url = typeof input === 'string' ? input : (input && input.url) || '';
-            const m = url.match(/\/api\/(listings|services|dviz|requests)(\?[^#]*)?$/);
+            const m = url.match(/\/api\/(listings|services|requests)(\?[^#]*)?$/);
             if (!m) return res;
             const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
             if (method !== 'GET' || !res.ok) return res;
@@ -112,7 +112,7 @@
 
     // ---------- шторка жалобы ----------
     const REASONS = [['spam', 'Спам или реклама'], ['scam', 'Мошенничество'], ['abuse', 'Оскорбления или угрозы'], ['adult', 'Неприемлемое содержание'], ['other', 'Другое']];
-    const WHAT = { listing: 'объявление', service: 'развлечение', dviz: 'поиск компании', request: 'запрос', review: 'отзыв', message: 'сообщение', user: 'пользователя' };
+    const WHAT = { listing: 'объявление', service: 'развлечение', request: 'запрос', review: 'отзыв', message: 'сообщение', user: 'пользователя' };
     SF.report = function (o) {
         const go = () => {
             const canBlock = !!(o.ownerId && String(o.ownerId).startsWith('u_') && !(me() && me().id === o.ownerId));

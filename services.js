@@ -38,7 +38,7 @@ function serviceCardHTML(s, mine) {
             <div class="sv-thumb">${thumb}${s.photoCount > 1 ? `<em>${s.photoCount}</em>` : ''}</div>
             <div class="sv-info">
                 <b class="sv-title">${e(s.title)}</b>
-                <span class="sv-price">${e(svPrice(s))}</span>${typeof topBadge === 'function' ? topBadge(s) : ''}
+                <span class="sv-price">${e(svPrice(s))}</span>
                 <small class="sv-meta"><span>${e(SV_TAGS[s.tag] || '')}</span>${s.city ? `<span><i class="fas fa-location-dot"></i>${e(s.city)}</span>` : ''}</small>
                 ${life}
             </div>
@@ -569,12 +569,12 @@ function afterServiceChange() {
 }
 
 // ---------- действия ----------
-function bumpService(id) {
-    svApi('/api/services/' + encodeURIComponent(id) + '/top', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
-        if (d && d.ok) { closeSheet(); showToast(d.granted ? 'Карточка в топе. Засчитан друг — у вас новое поднятие!' : 'Карточка в топе — сразу после 5 новых'); afterServiceChange(); return; }
-        if (!publishError(d)) showToast((d && d.message) || 'Не удалось поднять');
-    }).catch(() => showToast('Нет связи с сервером'));
-}
+// действие «поднять» убрано: поднятий в топ больше нет
+
+
+
+
+
 // «Вернуть в ленту»: снятая карточка возвращается в ленту на 7 дней
 function republishService(id) {
     svApi('/api/services/' + encodeURIComponent(id) + '/republish', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
@@ -604,7 +604,7 @@ function openServiceFlow() {
     loginRequired(() => loadMyServices(() => {
         if (!myServices.length) { openServiceEditor(); return; }
         const rows = myServices.slice(0, SV_MAX).map(s => chooserRow(s.thumb, s.title, svPrice(s),
-            (s.status === 'archived' ? `<button type="button" class="rp-main" data-sv="repub" data-id="${escapeHtml(s.id)}">Вернуть в ленту</button>` : `<button type="button" class="rp-main" data-sv="bump" data-id="${escapeHtml(s.id)}">Поднять в топ</button>`) + `<button type="button" data-sv="edit" data-id="${escapeHtml(s.id)}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('');
+            (s.status === 'archived' ? `<button type="button" class="rp-main" data-sv="repub" data-id="${escapeHtml(s.id)}">Вернуть в ленту</button>` : ``) + `<button type="button" data-sv="edit" data-id="${escapeHtml(s.id)}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('');
         openSheet('Предлагаю развлечение', `
             <p class="auth-note" style="margin:0 4px 12px">У вас уже есть развлечения. Поднимите карточку в топ (за поднятие от друзей), верните снятую в ленту или создайте новую.</p>
             <div class="rp-list">${rows}</div>
@@ -644,7 +644,7 @@ openAdForm = function (editId) {
     const arch = typeof myArchived !== 'undefined' ? myArchived : [];
     if (!mine.length && !arch.length) return _openAdFormSv.apply(this, arguments);
     const rows = mine.slice(0, 6).map(a => chooserRow(a.image || (a.photos && a.photos[0]) || '', a.title, a.price || '',
-        `<button type="button" class="rp-main" data-ad-bump="${escapeHtml(String(a.id))}">Поднять в топ</button><button type="button" data-ad-edit="${escapeHtml(String(a.id))}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('')
+        `<button type="button" data-ad-edit="${escapeHtml(String(a.id))}" aria-label="Изменить"><i class="fas fa-pen"></i></button>`)).join('')
         + arch.slice(0, 6).map(a => chooserRow(a.image || '', a.title, 'Снято с ленты',
         `<button type="button" class="rp-main" data-ad-again="${escapeHtml(String(a.id))}">Вернуть в ленту</button>`)).join('');
     openSheet('Сдать жильё', `
@@ -652,13 +652,6 @@ openAdForm = function (editId) {
         <div class="rp-list">${rows}</div>
         <button type="button" class="primary-btn wide-btn" data-ad-new><i class="fas fa-plus"></i> Добавить новое жильё</button>`);
 };
-
-function bumpListing(id) {
-    svApi('/api/listings/' + encodeURIComponent(id) + '/top', { method: 'POST', headers: svAuth(), body: '{}' }).then(({ d }) => {
-        if (d && d.ok) { closeSheet(); showToast(d.granted ? 'Объявление в топе. Засчитан друг — у вас новое поднятие!' : 'Объявление в топе — сразу после 5 новых'); if (typeof fetchRemoteAds === 'function') fetchRemoteAds(); return; }
-        if (!publishError(d)) showToast((d && d.message) || 'Не удалось поднять');
-    }).catch(() => showToast('Нет связи с сервером'));
-}
 
 // ---------- общий обработчик нажатий ----------
 document.addEventListener('click', (ev) => {
@@ -678,7 +671,6 @@ document.addEventListener('click', (ev) => {
             if (s && s.coords) { closeSheet(); setTimeout(() => openServiceMap(s), 60); }
             else svApi('/api/services/' + encodeURIComponent(id)).then(({ d }) => { if (d && d.ok) { closeSheet(); setTimeout(() => openServiceMap(d.service), 60); } });
         }
-        else if (act === 'bump') bumpService(id);
         else if (act === 'repub') republishService(id);
         else if (act === 'del') deleteService(id);
         else if (act === 'write') {
@@ -697,7 +689,6 @@ document.addEventListener('click', (ev) => {
         else if (cf.dataset.cf === 'again' && r) { if (typeof cardLifeAction === 'function') cardLifeAction(r.id, 'republish'); else openCardSheet(r.kind, null, r); }
         return;
     }
-    const b = t.closest('[data-ad-bump]'); if (b) { bumpListing(b.dataset.adBump); return; }
     const ag = t.closest('[data-ad-again]'); if (ag) { closeSheet(); republishAd(ag.dataset.adAgain); return; }
     const ed = t.closest('[data-ad-edit]'); if (ed) { closeSheet(); _openAdFormSv(ed.dataset.adEdit); return; }
     if (t.closest('[data-ad-new]')) { closeSheet(); _openAdFormSv(); }

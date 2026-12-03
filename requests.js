@@ -180,7 +180,7 @@ function cardHTML(r) {
     let price = work ? rqSalary(r) : '';
     if (!price && r.budget) price = `${seek && !work ? 'до ' : ''}${rubFmt(r.budget)} ₽`;
     const pay = work && !seek && r.payPeriod && PAY_LABELS[r.payPeriod] ? `Выплата ${PAY_LABELS[r.payPeriod]}` : '';
-    const priceHTML = price ? `<span class="sv-t-price"><b>${e(price)}</b>${pay ? `<small>${e(pay)}</small>` : ''}</span>${typeof topBadge === 'function' ? topBadge(r) : ''}`
+    const priceHTML = price ? `<span class="sv-t-price"><b>${e(price)}</b>${pay ? `<small>${e(pay)}</small>` : ''}</span>`
         : `<span class="sv-t-price ask"><small>${r.negotiable ? (work ? 'Оплата договорная' : 'Цена договорная') : ''}</small>${pay ? `<small>${e(pay)}</small>` : ''}</span>`;
     const delBtn = `<button type="button" class="sv-cta req-del-btn" data-act="delete"><i class="fas fa-trash"></i><span>Удалить</span></button>`;
     // точка на карте: есть адрес с подсказок — показываем кнопку, как у развлечений

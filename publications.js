@@ -9,9 +9,8 @@ const PUB_CHIPS = [
     ['work', 'Работа', 'fa-briefcase'],
     ['trips', 'Поездки', 'fa-car-side'],
     ['services', 'Развлечения', 'fa-sailboat'],
-    ['dviz', 'Поиски компаний', 'fa-champagne-glasses'],
     ['fav', 'Избранное', 'fa-heart']
-].filter(c => c[0] !== 'dviz' || window.FEATURE_DVIZ !== false);
+];
 let pubChip = 'housing';
 // у каждого раздела две вкладки: ads — объявления, req — запросы (у «Развлечений» вторая — поиски компании)
 let pubTab = { housing: 'ads', work: 'ads', trips: 'ads', services: 'ads' };
@@ -25,7 +24,6 @@ let pubQuota = null;
 
 const pubAcc = () => (typeof getAccount === 'function' ? getAccount() : null);
 const pubReqs = (sec) => (typeof myReqs !== 'undefined' ? myReqs : []).filter(r => (r.section || 'housing') === sec);
-const pubDviz = () => { const a = pubAcc(); return (a && typeof dvFeed !== 'undefined') ? dvFeed.filter(e => e.ownerId === a.id) : []; };
 const pubSv = () => (typeof myServices !== 'undefined' ? myServices : []);
 const pubActive = (list) => list.filter(r => r.status === 'active');
 
@@ -33,13 +31,12 @@ const pubActive = (list) => list.filter(r => r.status === 'active');
 function pubItems(sec, tab) {
     if (sec === 'housing') return tab === 'ads' ? myAdsAll() : pubReqs('housing');
     if (sec === 'work' || sec === 'trips') return pubReqs(sec).filter(r => (r.kind === 'offer') === (tab === 'ads'));
-    if (sec === 'dviz') return pubDviz();
     return pubSv();
 }
 // число на вкладке: объявления считаем все, запросы — только активные
 function pubCount(sec, tab) {
     const list = pubItems(sec, tab);
-    return (sec === 'housing' && tab === 'ads') || sec === 'services' || sec === 'dviz' ? list.length : pubActive(list).length;
+    return (sec === 'housing' && tab === 'ads') || sec === 'services' ? list.length : pubActive(list).length;
 }
 
 // сколько у человека опубликовано в каждом разделе (для цифр на чипсах)
@@ -49,7 +46,6 @@ function pubCounts() {
         work: pubCount('work', 'ads') + pubCount('work', 'req'),
         trips: pubCount('trips', 'ads') + pubCount('trips', 'req'),
         services: pubCount('services', 'ads'),
-        dviz: pubCount('dviz', 'ads'),
         fav: typeof favIds !== 'undefined' ? favIds.size : 0
     };
 }
@@ -82,7 +78,6 @@ function renderMyPubs() {
     if (typeof refreshMyRequests === 'function') refreshMyRequests();
     if (typeof loadMyServices === 'function') loadMyServices(paintPubs);
     if (typeof fetchRemoteAds === 'function') fetchRemoteAds();
-    if (typeof loadDviz === 'function') loadDviz();
     if (typeof refreshMatchingRequests === 'function') refreshMatchingRequests();
     if (typeof loadQuota === 'function') loadQuota((q) => { pubQuota = q; paintPubs(); });
 }
@@ -95,18 +90,16 @@ const PUB_ACT = {
     work: { ads: ['offer', 'Разместить объявление'], req: ['seek', 'Разместить запрос'] },
     trips: { ads: ['offer', 'Разместить объявление'], req: ['seek', 'Разместить запрос'] },
     services: { ads: ['svnew', 'Разместить объявление'] },
-    dviz: { ads: ['dviz', 'Разместить запрос'] }
 };
 const PUB_EMPTY = {
     housing: { ads: ['fa-house', 'Объявлений пока нет', 'Сдаёте жильё посуточно или на длительный срок? Нажмите кнопку выше.'], req: ['fa-magnifying-glass-location', 'Запросов пока нет', 'Ищете жильё? Разместите запрос: хозяева сами предложат варианты.'] },
     work: { ads: ['fa-briefcase', 'Объявлений пока нет', 'Нужен сотрудник? Разместите вакансию кнопкой выше.'], req: ['fa-briefcase', 'Запросов пока нет', 'Ищете работу? Разместите запрос кнопкой выше.'] },
     trips: { ads: ['fa-car-side', 'Объявлений пока нет', 'Едете и есть свободные места? Разместите поездку кнопкой выше.'], req: ['fa-car-side', 'Запросов пока нет', 'Нужна поездка? Разместите запрос кнопкой выше.'] },
     services: { ads: ['fa-sailboat', 'Объявлений пока нет', 'Катаете на катере, водите экскурсии, возите на джипах? Добавьте объявление с фото: его увидят в разделе «Развлечения».'] },
-    dviz: { ads: ['fa-champagne-glasses', 'Поисков компании пока нет', 'Зовёте компанию на прогулку, джипы или волейбол? Разместите запрос: желающие откликнутся и напишут.'] }
 };
 
 function pubTabsHTML(sec) {
-    if (sec === 'services' || sec === 'dviz') return '';
+    if (sec === 'services') return '';
     const lbl = ['Объявления', 'Запросы'];
     return `<div class="seek-tabs pub-tabs" role="tablist" aria-label="Что показать">${['ads', 'req'].map((t, i) =>
         `<button type="button" role="tab" class="seek-tab ${pubTab[sec] === t ? 'on' : ''}" data-pt="${t}" aria-selected="${pubTab[sec] === t}">${lbl[i]} <b>(${pubCount(sec, t)})</b></button>`).join('')}</div>`;
@@ -161,7 +154,7 @@ function pubAdsHTML() {
             open: `openListing('${ad.id}')`,
             extra: !hid ? (typeof pubUnitChipsHTML === 'function' ? pubUnitChipsHTML(ad) : '') + (typeof pubWinterHTML === 'function' ? pubWinterHTML(ad) : '') : '',
             meta: `<span class="ad-status ${hid ? 'off' : 'on'}">${hid ? 'Скрыто' : 'Активно'}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${ad.location ? `<span><i class="fas fa-location-dot"></i>${e(ad.location)}</span>` : ''}`,
-            actions: `${hid ? '' : `<button type="button" onclick="topListing('${ad.id}')"><i class="fas fa-arrow-up"></i> Поднять в топ</button>`}<button type="button" onclick="openAdForm('${ad.id}')"><i class="fas fa-pen"></i> Изменить</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
+            actions: `${hid ? '' : ''}<button type="button" onclick="openAdForm('${ad.id}')"><i class="fas fa-pen"></i> Изменить</button><button type="button" onclick="deleteMyAd('${ad.id}')" data-del-ad aria-label="Удалить"><i class="fas fa-trash"></i></button>`
         });
     }).join('');
     // снятые с ленты хранятся 90 дней: их видит только хозяин
@@ -179,32 +172,15 @@ function pubAdsHTML() {
 
 // Карточки «Работы», «Поездок», «Развлечений»: «Поднять в топ» (за поднятие от друга) и «Вернуть в ленту» (новые 7 дней)
 function cardLifeAction(id, act, btn) {
-    if (!id || (act !== 'top' && act !== 'republish')) return;
     if (btn) btn.disabled = true;
     fetch(`${SERVER_URL}/api/requests/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
         .then(r => r.json()).then(d => {
             if (d && d.ok) {
-                showToast(act === 'top' ? 'Карточка в топе — сразу после 5 новых' : 'Карточка снова в ленте на 7 дней');
                 if (typeof refreshMyRequests === 'function') refreshMyRequests();
                 return;
             }
             if (btn) btn.disabled = false;
             if (!publishError(d)) showToast((d && d.message) || 'Не удалось выполнить');
-        }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
-}
-
-// «Поднять в топ»: тратит поднятие (за друга или приветственное) и ставит карточку сразу после 5 новых
-function topListing(id, btn) {
-    if (btn) btn.disabled = true;
-    fetch(`${SERVER_URL}/api/listings/${encodeURIComponent(id)}/top`, { method: 'POST', headers: reqAuthHeaders(), body: '{}' })
-        .then(r => r.json()).then(d => {
-            if (d && d.ok) {
-                showToast(d.granted ? 'Карточка в топе. Засчитан друг — у вас новое поднятие!' : 'Карточка в топе — сразу после 5 новых');
-                if (typeof fetchRemoteAds === 'function') fetchRemoteAds();
-                return;
-            }
-            if (btn) btn.disabled = false;
-            if (!publishError(d)) showToast((d && d.message) || 'Не удалось поднять');
         }).catch(() => { if (btn) btn.disabled = false; showToast('Нет связи с сервером'); });
 }
 
@@ -244,7 +220,7 @@ function pubReqCardHTML(r) {
     const meta = `<span class="req-kind ${r.status !== 'active' ? 'off' : (seek ? 'seek' : 'offer')}">${e(st)}</span>${left ? `<span><i class="fas fa-hourglass-half"></i>В ленте ещё ${left}</span>` : ''}${keep ? `<span><i class="fas fa-box-archive"></i>Хранится ещё ${keep} дн.</span>` : ''}${place ? `<span><i class="fas fa-location-dot"></i>${e(place)}</span>` : ''}`;
     let act = '';
     if (r.status === 'active') {
-        act = (housing ? `<button type="button" data-act="options"><i class="fas fa-house-circle-check"></i> Варианты${r.matchCount ? ': ' + r.matchCount : ''}</button>` : `<button type="button" data-act="top"><i class="fas fa-arrow-up"></i> Поднять в топ</button>`)
+        act = (housing ? `<button type="button" data-act="options"><i class="fas fa-house-circle-check"></i> Варианты${r.matchCount ? ': ' + r.matchCount : ''}</button>` : ``)
             + `<button type="button" data-act="edit"><i class="fas fa-pen"></i> Изменить</button>`
             + (housing ? '' : `<button type="button" data-act="closed">Закрыть</button>`);
     }
@@ -286,8 +262,6 @@ function paintPubs() {
         // прежние запросы раздела (если остались) не теряем: они лежат под карточками
         const old = pubReqs('services');
         if (old.length) { inner += `<div class="sv-list" id="pubReqs">${pubReqListHTML(old)}</div>`; shown = shown || old.length; }
-    } else if (sec === 'dviz') {
-        inner = shown ? `<div class="dv-feed pub-dv" id="pubDv">${list.map(dvCardHTML).join('')}</div>` : '';
     } else {
         inner = shown ? `<div class="sv-list" id="pubReqs">${pubReqListHTML(list)}</div>` : '';
     }
@@ -334,11 +308,10 @@ document.addEventListener('click', (ev) => {
         else if (k === 'hseek') openRequestSheet();
         else if (k === 'seek') openCardFlow('seek');
         else if (k === 'offer') openCardFlow('offer');
-        else if (k === 'dviz') openDvizForm();
         return;
     }
     if (ev.target.closest('#pubReqs')) {
-        const life = ev.target.closest('.pub-rq [data-act="top"], .pub-rq [data-act="republish"]');
+        const life = ev.target.closest('.pub-rq [data-act="republish"]');
         if (life) { cardLifeAction(life.closest('.pub-rq').dataset.rid, life.dataset.act, life); return; }
         const again = ev.target.closest('.pub-rq [data-act="again"]');
         if (again) {          // закрытую карточку публикуем заново: форма открывается с прежними данными
@@ -414,10 +387,6 @@ if (typeof fetchRemoteAds === 'function') {
     const _fraPub = fetchRemoteAds;
     fetchRemoteAds = async function () { const r = await _fraPub.apply(this, arguments); paintPubs(); return r; };
 }
-if (typeof paintDviz === 'function') {
-    const _pdPub = paintDviz;
-    paintDviz = function () { const r = _pdPub.apply(this, arguments); if (document.getElementById('pubBody') && pubChip === 'dviz') paintPubs(); return r; };
-}
 // как только открыт чат раздела, раздел снова берётся из самого чата
 if (typeof openGroup === 'function') {
     const _ogPub = openGroup;
@@ -459,6 +428,5 @@ function pubShowInFeed(o) {
 // новая услуга: показываем ленту «Готовые услуги» и плитку автора
 function pubShowService(s) {
     window._reqSecOverride = '';
-    if (typeof openDvizScreen === 'function') openDvizScreen('svc');
     if (s && s.id) pubFlash('.sv-tile[data-id="' + String(s.id).replace(/"/g, '') + '"]');
 }

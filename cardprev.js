@@ -53,14 +53,6 @@
         s.thumb = (d.photos || [])[0] || '';
         return { html: serviceFeedHTML(s), cls: 'sv-grid cp-sv' };
     }
-    // ---- «Создать поиск» (движ) ----
-    function dviz(d) {
-        const u = me();
-        const e = Object.assign({ id: '__preview', ownerId: u.id, ownerName: u.name, verified: u.verified, created: now(), comments: 0, joins: 0 }, d);
-        e.photoCount = (d.photos || []).length;
-        e.thumb = (d.photos || [])[0] || '';
-        return { html: dvCardHTML(e, 0), cls: 'cp-dv' };
-    }
     // ---- запросы и карточки «Ищу / Предлагаю» ----
     function request(d) {
         const u = me();
@@ -79,7 +71,7 @@
     }
 
     window.cardPreview = function (kind, data, onPublish) {
-        const build = { service, dviz, request, ad }[kind];
+        const build = { service, request, ad }[kind];
         let r;
         try { r = build(data); } catch (err) { console.error('preview', err); onPublish && onPublish(); return; }   // не получилось нарисовать — не мешаем публикации
         open({ html: r.html, cls: r.cls, note: r.note, onPublish });

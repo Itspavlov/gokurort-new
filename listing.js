@@ -262,7 +262,6 @@ function openListing(adId) {
             <div class="listing-body">
                 <div class="listing-price-row">
                     <div class="listing-price">${e(ad.price)}</div>
-                    ${ad.topped ? '<span class="top-badge"><i class="fas fa-arrow-up"></i> В топе</span>' : ''}
                     ${adIsVerified(ad) ? '<span class="vbadge ok big"><i class="fas fa-check"></i>Проверен</span>' : '<span class="vbadge no big">Не проверен</span>'}
                 </div>
                 <h1 class="listing-title">${e(ad.title)}</h1>

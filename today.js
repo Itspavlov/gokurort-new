@@ -7,7 +7,7 @@
 //   • свежие «Готовые услуги».
 // Закреплённое в афише стоит первым, остальное — по свежести.
 // ============================================
-let tfAfisha = [], tfDviz = [], tfSvc = [], tfAt = 0, tfBusy = false, tfReady = false;
+let tfAfisha = [], tfSvc = [], tfAt = 0, tfBusy = false, tfReady = false;
 const TF_TTL = 20 * 1000;
 let tfAgain = false;
 const TF_KIND = {
@@ -15,14 +15,11 @@ const TF_KIND = {
 };
 // пока ничего не загрузилось (или лента пуста) — идеи-подсказки, они ведут в нужные разделы
 const TF_IDEAS_ALL = [
-    { t: 'Встреча на пляже', s: 'Найди компанию', i: 'fa-user-group', go: "openDvizScreen('dviz')", g: 2, sc: 'sun' },
-    { t: 'Прогулка на катере', s: 'Развлечения', i: 'fa-ship', go: "openDvizScreen('svc')", g: 3, sc: 'waves' },
-    { t: 'Джипы в горы', s: 'К водопадам', i: 'fa-truck-monster', go: "openDvizScreen('svc')", g: 1, sc: 'mount' },
-    { t: 'Закат у моря', s: 'Позови друзей', i: 'fa-sun', go: "openDvizScreen('dviz')", g: 0, sc: 'sun' }
+    { t: 'Прогулка на катере', s: 'Развлечения', i: 'fa-ship', go: "openGroup('services')", g: 3, sc: 'waves' },
+    { t: 'Джипы в горы', s: 'К водопадам', i: 'fa-truck-monster', go: "openGroup('services')", g: 1, sc: 'mount' },
+    { t: 'Закат у моря', s: 'Развлечения', i: 'fa-sun', go: "openGroup('services')", g: 0, sc: 'sun' }
 ];
-
-// «Сейчас ищут» скрыт — идеи и карточки поиска компании не показываем
-const TF_IDEAS = TF_IDEAS_ALL.filter(i => window.FEATURE_DVIZ !== false || !/'dviz'/.test(i.go));
+const TF_IDEAS = TF_IDEAS_ALL;
 
 // картинка-заставка для карточек без фото: у каждого вида своя сцена
 const TF_SCENE_AF = { event: 'sun', story: 'dunes', place: 'mount', news: 'sun' };
@@ -35,9 +32,6 @@ function tfItems() {
         out.push({ key: 'a' + a.id, kind: 'afisha', id: a.id, ts: a.updated || a.created || 0, pinned: !!a.pinned, title: a.title, tag: k[0], icon: k[1],
             c1: a.when ? dvWhen(a.when) : '', c2: a.place || '', img: a.thumb || '', wide: true, g: n % 4, scene: TF_SCENE_AF[a.kind] || 'sun' });
     });
-    const dv = window.FEATURE_DVIZ === false ? [] : (tfDviz.length ? tfDviz : (typeof dvFeed !== 'undefined' ? dvFeed : [])).slice(0, 6);
-    dv.forEach((e, n) => out.push({ key: 'd' + e.id, kind: 'dviz', id: e.id, ts: e.created || 0, title: e.title, tag: 'Ищут компанию', icon: 'fa-user-group',
-        c1: e.when ? dvWhen(e.when) : '', c2: e.place || '', img: e.thumbW || e.thumb || '', wide: !!e.thumbW, g: (n + 1) % 4, scene: 'sun' }));
     const sv = (tfSvc.length ? tfSvc : (typeof serviceFeed !== 'undefined' ? serviceFeed : [])).slice(0, 6);
     sv.forEach((s, n) => out.push({ key: 's' + s.id, kind: 'svc', id: s.id, ts: s.updated || s.created || 0, title: s.title,
         tag: (typeof SV_TAGS !== 'undefined' && SV_TAGS[s.tag]) || 'Развлечение', icon: (typeof SV_ICONS !== 'undefined' && SV_ICONS[s.tag]) || 'fa-star',
@@ -45,11 +39,11 @@ function tfItems() {
     // закреплённое сверху, дальше свежее; чтобы лента не превратилась в один вид, чередуем виды
     const pinned = out.filter(x => x.pinned).sort((a, b) => b.ts - a.ts);
     const rest = out.filter(x => !x.pinned).sort((a, b) => b.ts - a.ts);
-    const lanes = { afisha: [], dviz: [], svc: [] };
+    const lanes = { afisha: [], svc: [] };
     rest.forEach(x => lanes[x.kind].push(x));
     const mixed = [];
     while (mixed.length < rest.length) {
-        for (const k of ['afisha', 'svc', 'dviz']) if (lanes[k].length) mixed.push(lanes[k].shift());
+        for (const k of ['afisha', 'svc']) if (lanes[k].length) mixed.push(lanes[k].shift());
     }
     return [...pinned, ...mixed].slice(0, 14);
 }
@@ -83,9 +77,8 @@ function tfLoad(force) {
     if (!force && tfReady && Date.now() - tfAt < TF_TTL) return;
     tfBusy = true;
     const get = (p) => fetch(SERVER_URL + p).then(r => r.json()).catch(() => null);
-    Promise.all([get('/api/afisha'), get('/api/dviz'), get('/api/services?limit=12')]).then(([a, d, s]) => {
+    Promise.all([get('/api/afisha'), get('/api/services?limit=12')]).then(([a, s]) => {
         if (a && a.ok) tfAfisha = a.items || [];
-        if (d && d.ok) tfDviz = d.events || [];
         if (s && s.ok) tfSvc = s.services || [];
         tfReady = !!((a && a.ok) || (d && d.ok) || (s && s.ok));
         tfAt = Date.now();
@@ -94,8 +87,8 @@ function tfLoad(force) {
 
 // Обложка в ленте — уменьшенная копия. Плитка, которая задержалась на экране, меняет её на полное фото (без мигания).
 const tfHi = {};      // 'kind:id' → адрес полного фото
-const tfHiPath = { afisha: (d) => d && d.item && d.item.image, svc: (d) => d && d.service && d.service.photos && d.service.photos[0], dviz: (d) => d && d.event && d.event.photos && d.event.photos[0] };
-const tfHiUrl = { afisha: '/api/afisha/', svc: '/api/services/', dviz: '/api/dviz/' };
+const tfHiPath = { afisha: (d) => d && d.item && d.item.image, svc: (d) => d && d.service && d.service.photos && d.service.photos[0] };
+const tfHiUrl = { afisha: '/api/afisha/', svc: '/api/services/' };
 function tfUpgrade(card) {
     const img = card.querySelector('img[data-hi]');
     if (!img || card.dataset.hi) return;
@@ -132,7 +125,6 @@ document.addEventListener('click', (ev) => {
     if (!c) return;
     const id = c.dataset.id;
     if (c.dataset.tf === 'afisha') openAfishaView(id);
-    else if (c.dataset.tf === 'dviz') openDvizView(id);
     else openServiceView(id);
 });
 
@@ -174,7 +166,6 @@ function tfInvalidate() {
         window[name] = function () { const r = f.apply(this, arguments); try { tfInvalidate(); } catch (_) {} return r; };
     };
     wrap('afterServiceChange');
-    wrap('loadDviz');
     const sw = window.switchTab;
     if (typeof sw === 'function') window.switchTab = function (tab) { const r = sw.apply(this, arguments); if (tab === 'search') { try { renderFeatured(); } catch (_) {} } return r; };
 })();

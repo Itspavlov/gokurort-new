@@ -926,3 +926,22 @@
 /* ===== Бейдж «В топе» (поднятие от друзей) ===== */
 .top-badge{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,#FFC46B,#F09A33);color:#2a1600;font-size:11px;font-weight:700;line-height:1.5;vertical-align:middle;white-space:nowrap}
 .top-badge i{font-size:9px}
+/* ===== Друзья и «поделиться клиентом» ===== */
+.fr-add{margin:10px 2px 4px}.fr-add[hidden]{display:none}
+.fr-acts{display:flex;gap:6px;margin-left:auto}
+.fr-acts button{border:0;background:rgba(128,128,128,.14);color:inherit;width:32px;height:32px;border-radius:10px;cursor:pointer}
+.fr-acts button:active{transform:scale(.94)}
+.fr-req-btns{display:flex;gap:6px;margin-left:auto}
+.fr-req-btns button{border:0;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+.fr-ok{background:#2FA66A;color:#fff}.fr-no{background:rgba(128,128,128,.16);color:inherit}
+.lead-card{border:1px solid rgba(128,128,128,.22);border-radius:14px;padding:12px;margin:8px 2px}
+.lead-top{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.lead-top b{font-size:15px;line-height:1.3;min-width:0}
+.lead-st{flex:none;font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(128,128,128,.16)}
+.lead-st.accepted{background:#2FA66A;color:#fff}.lead-st.declined,.lead-st.expired{opacity:.7}
+.lead-sec{display:block;margin:4px 0 6px;opacity:.7;font-size:12px}
+.lead-text{margin:0 0 8px;font-size:14px;line-height:1.4}
+.lead-facts{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;opacity:.85}
+.lead-facts i{margin-right:4px;opacity:.7}
+.lead-btns{display:flex;gap:8px;margin-top:10px}
+.lead-btns .primary-btn,.lead-btns .ghost-btn{flex:1;padding:9px 12px;border-radius:12px;font:inherit;cursor:pointer}

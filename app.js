@@ -29,13 +29,7 @@ function publishError(d, opts) {
         });
         return true;
     }
-    if (d.code === 'NO_BUMPS') { showToast(d.message || 'Поднятий нет. Пригласите друзей'); return true; }
     return false;
-}
-
-// Бейдж «В топе» для карточки, поднятой в топ
-function topBadge(x) {
-    return x && x.topped ? '<span class="top-badge"><i class="fas fa-arrow-up"></i> В топе</span>' : '';
 }
 
 // Ссылки, которыми люди делятся (приглашения друзей, группы), всегда ведут на основной адрес сайта.
@@ -390,7 +384,6 @@ function connectSocket() {
     });
 
     socket.on('dm-message', (m) => { if (typeof onDmMessage === 'function') onDmMessage(m); });
-    socket.on('dviz-changed', (d) => { if (typeof onDvizChanged === 'function') onDvizChanged(d); });
     socket.on('dm-reaction', (d) => { if (typeof onDmReaction === 'function') onDmReaction(d); });
     socket.on('dm-read', (d) => { if (typeof onDmRead === 'function') onDmRead(d); });
     socket.on('notify', (p) => { if (typeof onNotify === 'function') onNotify(p); });
@@ -1044,7 +1037,7 @@ function renderFeatured() {
                 ${adBadgesHTML(ad)}
             </div>
             <div class="ad-card-body">
-                <div class="ad-card-price"><span class="acp-v">${escapeHtml(ad.price)}</span>${typeof ratingBadge === 'function' ? ratingBadge(ad) : ''}${typeof topBadge === 'function' ? topBadge(ad) : ''}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units" title="${unitsWord(ad.unitsCount)}" aria-label="${unitsWord(ad.unitsCount)}"><i class="fas fa-layer-group"></i>${ad.unitsCount}</span>` : ''}</div>
+                <div class="ad-card-price"><span class="acp-v">${escapeHtml(ad.price)}</span>${typeof ratingBadge === 'function' ? ratingBadge(ad) : ''}${ad.unitsCount > 1 && typeof unitsWord === 'function' ? `<span class="ad-units" title="${unitsWord(ad.unitsCount)}" aria-label="${unitsWord(ad.unitsCount)}"><i class="fas fa-layer-group"></i>${ad.unitsCount}</span>` : ''}</div>
                 <div class="ad-card-title">${escapeHtml(ad.title)}</div>
                 <div class="ad-card-loc"><i class="fas fa-map-marker-alt"></i><span>${escapeHtml(adTownOnly(ad.location))}</span></div>
             </div>
