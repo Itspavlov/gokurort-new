@@ -10,8 +10,6 @@ const reqCache = {};                 // последний список по р�
 let reqLoadSeq = 0;                  // номер последнего запроса списка: старые ответы отбрасываются
 let reqLastSec = '';                // раздел, в котором выбрана вкладка
 let reqView = 'offer';               // seek | offer: вкладки сверху, «все» убрано
-let reqCooldownUntil = 0;
-let reqTicker = 0;
 let reqEditing = null;
 
 const REQ_NOUN = { apartment: 'квартиру', house: 'дом', hotel: 'отель', room: 'комнату', guest: 'гостевой дом' };
@@ -62,9 +60,6 @@ const secLabels = (sec) => SEEK_LABELS[sec || reqSection()] || SEEK_LABELS.housi
 const reqAuthHeaders = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() });
 const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const fmtShortDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${Number(d)}.${m}`; };
-const fmtCountdown = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-const cooldownLeft = () => Math.max(0, Math.ceil((reqCooldownUntil - Date.now()) / 1000));
-const setCooldown = (sec) => { reqCooldownUntil = Date.now() + Math.max(0, sec) * 1000; tickCooldown(); };
 
 // ---------- загрузка ----------
 function loadRequests(cb) {
@@ -80,7 +75,6 @@ function loadRequests(cb) {
             // ответ опоздал: пока он шёл, человек перешёл в другой раздел. Чужой список не показываем
             if (seq !== reqLoadSeq || reqSection() !== sec || (typeof currentRoom === 'string' && currentRoom !== room)) return;
             reqList = d.requests || []; reqListSec = sec; reqCache[sec] = reqList;
-            if (getToken() && typeof d.cooldown === 'number') setCooldown(d.cooldown);
             paintRequests();
             cb && cb();
         }).catch(() => {
@@ -478,7 +472,6 @@ function setupCards() {
     applyReqView();
     paintRequests();
     loadRequests();
-    tickCooldown();
     // кнопка «?» с подсказками есть в каждом разделе, а в первый раз подсказки показываются сами
     const head = document.querySelector('#group-screen .room-head');
     if (head && !head.querySelector('.chat-help-btn')) head.insertAdjacentHTML('beforeend', '<button type="button" class="chat-header-btn chat-help-btn" onclick="cardsTour(true)" aria-label="Подсказки"><i class="fas fa-question"></i></button>');
@@ -625,9 +618,8 @@ function openRequestSheet(edit) {
             <button class="primary-btn wide-btn" id="rqSend"></button>`, (el) => {
             const btn = el.querySelector('#rqSend'), err = el.querySelector('#rqErr');
             const label = () => {
-                const w = reqEditing ? 0 : cooldownLeft();
-                btn.disabled = w > 0;
-                btn.innerHTML = w > 0 ? `Следующий запрос через ${fmtCountdown(w)}` : (reqEditing ? '<i class="fas fa-check"></i> Сохранить' : '<i class="fas fa-paper-plane"></i> Опубликовать запрос');
+                btn.disabled = false;
+                btn.innerHTML = reqEditing ? '<i class="fas fa-check"></i> Сохранить' : '<i class="fas fa-paper-plane"></i> Опубликовать запрос';
             };
             label();
             const t = setInterval(() => { if (!document.body.contains(btn)) { clearInterval(t); return; } label(); }, 500);
@@ -660,12 +652,10 @@ function openRequestSheet(edit) {
                     let d = null; try { d = await x.json(); } catch (_) {}
                     if (x.status === 401) { clearSession(); err.textContent = 'Сессия истекла. Войдите снова.'; return; }
                     if (!d || !d.ok) {
-                        if (d && d.code === 'REQUEST_WAIT') setCooldown(d.wait || 60);
                         if (!publishError(d, { force: () => { rqForceNext = true; btn.click(); } })) err.textContent = (d && d.message) || 'Не удалось отправить';
                         label();
                         return;
                     }
-                    if (!reqEditing) setCooldown(d.cooldown || 60);
                     closeSheet();
                     showToast(reqEditing ? 'Запрос обновлён' : (d.matches ? 'Мы нашли ' + d.matches + ' ' + plural(d.matches, 'вариант', 'варианта', 'вариантов') + ' под ваш запрос' : (d.similar ? 'Точных вариантов нет, но есть ' + d.similar + ' в других типах жилья' : 'Запрос опубликован. Хозяева его увидят')));
                     if (reqEditing) { applyReqView(); loadRequests(refreshMyRequests); }
@@ -744,9 +734,8 @@ function openCardSheet(kind, edit, prefill) {
                 }
             });
             const label = () => {
-                const w = r ? 0 : cooldownLeft();
-                btn.disabled = w > 0;
-                btn.innerHTML = w > 0 ? `Следующая карточка через ${fmtCountdown(w)}` : (r ? '<i class="fas fa-check"></i> Сохранить' : '<i class="fas fa-paper-plane"></i> Опубликовать');
+                btn.disabled = false;
+                btn.innerHTML = r ? '<i class="fas fa-check"></i> Сохранить' : '<i class="fas fa-paper-plane"></i> Опубликовать';
             };
             label();
             const t = setInterval(() => { if (!document.body.contains(btn)) { clearInterval(t); return; } label(); }, 500);
@@ -832,12 +821,10 @@ function openCardSheet(kind, edit, prefill) {
                     let d = null; try { d = await x.json(); } catch (_) {}
                     if (x.status === 401) { clearSession(); err.textContent = 'Сессия истекла. Войдите снова.'; return; }
                     if (!d || !d.ok) {
-                        if (d && d.code === 'REQUEST_WAIT') setCooldown(d.wait || 60);
                         if (!publishError(d, { force: () => { rqForceNext = true; btn.click(); } })) err.textContent = (d && d.message) || 'Не удалось отправить';
                         label();
                         return;
                     }
-                    if (!r) setCooldown(d.cooldown || 60);
                     closeSheet();
                     showToast(d.held ? d.message : (r ? 'Карточка обновлена' : 'Карточка опубликована'));
                     if (r) loadRequests(refreshMyRequests);
@@ -854,7 +841,7 @@ let myReqs = [];
 function refreshMyRequests() {
     if (!getToken()) { myReqs = []; paintMyRequests(); return; }
     fetch(`${SERVER_URL}/api/requests?mine=1&status=all`, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.json()).then(d => {
-        if (d && d.ok) { myReqs = d.requests; if (typeof d.cooldown === 'number') setCooldown(d.cooldown); paintMyRequests(); }
+        if (d && d.ok) { myReqs = d.requests; paintMyRequests(); }
     }).catch(() => {});
 }
 // строка «моей карточки»: карточка и кнопка удаления под ней (используется в окне запросов и на вкладке «Мои публикации»)
@@ -906,12 +893,14 @@ function openMyRequests() {
     });
 }
 
-// ---------- счётчик объявлений («Сегодня опубликовано: 2 из 3») ----------
+// ---------- счётчик объявлений: «Объявлений 2 из 20» ----------
 function loadQuota(cb) {
     if (!getToken()) return;
-    fetch(`${SERVER_URL}/api/listings/quota`, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.json()).then(d => { if (d && d.ok) cb(d.quota); }).catch(() => {});
+    fetch(`${SERVER_URL}/api/friends`, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.json()).then(d => {
+        if (d && d.ok) cb({ used: d.cardsCount || 0, limit: d.maxCards || 20 });
+    }).catch(() => {});
 }
-const quotaText = (q) => q.left > 0 ? `Сегодня осталось публикаций: ${q.left} из ${q.limit}` : `На сегодня лимит исчерпан (${q.limit} из ${q.limit}). Новые — завтра или после приглашения друга (Профиль → Мои друзья). Править можно всегда`;
+const quotaText = (q) => `Объявлений ${q.used} из ${q.limit}`;
 
 const _openAdFormQuota = openAdForm;
 openAdForm = function () {
@@ -919,25 +908,14 @@ openAdForm = function () {
     const sp = document.querySelector('#form-screen .form-save-space');
     if (sp && getToken()) {
         sp.insertAdjacentHTML('beforebegin', '<div class="quota-line" id="quotaLineForm"></div>');
-        loadQuota((q) => { const el = document.getElementById('quotaLineForm'); if (el) { el.textContent = quotaText(q) + (q.left > 0 ? '. Правка не расходует лимит' : ''); el.classList.toggle('full', q.left === 0); } });
+        loadQuota((q) => {
+            const el = document.getElementById('quotaLineForm');
+            if (!el) return;
+            el.textContent = quotaText(q) + (q.used < q.limit ? '. Правка место не расходует' : '. Удалите одно или объедините варианты');
+            el.classList.toggle('full', q.used >= q.limit);
+        });
     }
 };
-
-// ---------- таймер ----------
-function tickCooldown() {
-    clearInterval(reqTicker);
-    const paint = () => {
-        const w = cooldownLeft();
-        const housing = ['housing', 'services'].includes(reqSection());     // у объявлений и услуг своего таймера нет
-        const seek = document.getElementById('dockSeek'), offer = document.getElementById('dockOffer'), L = secLabels();
-        if (seek) seek.innerHTML = w > 0 ? `<i class="fas fa-clock"></i> ${fmtCountdown(w)}` : dockBtnHTML('fa-magnifying-glass', L.btns[0]);
-        // у жилья «Сдаю» — обычное объявление, у него своего таймера нет
-        if (offer) offer.innerHTML = (w > 0 && !housing) ? `<i class="fas fa-clock"></i> ${fmtCountdown(w)}` : dockBtnHTML('fa-plus', L.btns[1]);
-        if (w <= 0) clearInterval(reqTicker);
-    };
-    paint();
-    if (cooldownLeft() > 0) reqTicker = setInterval(paint, 500);
-}
 
 // ---------- обновление в реальном времени ----------
 const _onSocialEventReq = onSocialEvent;

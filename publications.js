@@ -267,7 +267,7 @@ function paintPubs() {
     }
     let h = pubTabsHTML(sec) + pubActionHTML(sec, tab) + (shown ? inner : pubEmptyHTML(sec, tab));
     if (sec === 'housing' && tab === 'ads') {
-        if (pubQuota) h += `<div class="quota-line pub-quota${pubQuota.left === 0 ? ' full' : ''}"><i class="fas fa-calendar-plus"></i><span>${escapeHtml(quotaText(pubQuota))}</span></div>`;
+        if (pubQuota) h += `<div class="quota-line pub-quota${pubQuota.used >= pubQuota.limit ? ' full' : ''}"><i class="fas fa-calendar-plus"></i><span>${escapeHtml(quotaText(pubQuota))}</span></div>`;
         const hasMatch = typeof matchReqs !== 'undefined' && matchReqs.length;
         h += `<div class="pf-menu pub-match"><button type="button" class="pf-row" id="rowMatch" onclick="openMatchingSheet()" ${hasMatch ? '' : 'hidden'}><i class="fas fa-users"></i><span>Подходящие арендаторы</span><em id="rowMatchCount" ${hasMatch ? '' : 'hidden'}>${hasMatch ? matchReqs.length : 0}</em><i class="fas fa-chevron-right pf-go"></i></button></div>`;
     }
