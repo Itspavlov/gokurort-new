@@ -726,7 +726,7 @@ function openChatRoom(roomId, roomName, roomIcon, ads, opts = {}) {
         setChatStatus('онлайн');
     }
 
-    if (opts.chips) { centerActiveChip(); setTimeout(housingTour, 700); }
+    if (opts.chips) centerActiveChip();   // подсказки — только по кнопке «?»
 
     // Скролл вниз после отрисовки (несколько раз)
     setTimeout(() => scrollChatToBottom(), 100);

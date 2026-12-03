@@ -482,7 +482,7 @@ function setupCards() {
     // кнопка «?» с подсказками есть в каждом разделе, а в первый раз подсказки показываются сами
     const head = document.querySelector('#group-screen .room-head');
     if (head && !head.querySelector('.chat-help-btn')) head.insertAdjacentHTML('beforeend', '<button type="button" class="chat-header-btn chat-help-btn" onclick="cardsTour(true)" aria-label="Подсказки"><i class="fas fa-question"></i></button>');
-    if (reqSection() !== 'housing') setTimeout(() => cardsTour(false), 900);
+    // подсказки раздела — только по кнопке «?» (автозапуск мигал поверх ленты)
 }
 
 // ---------- подсказки у вкладок и кнопок ----------

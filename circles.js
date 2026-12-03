@@ -124,9 +124,7 @@ function syncInputBar() {
 function setupInputBar() {
     const w = document.querySelector('#group-screen .chat-input-wrapper');
     const input = document.getElementById('chatInput');
-    if (!w || !input || w.dataset.rec) return;
-    w.dataset.rec = '1';
-    w.classList.add('compact');
+    if (!w || !input) return;
     const mk = (kind, icon, label) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'rec-btn'; b.dataset.kind = kind;
@@ -135,12 +133,20 @@ function setupInputBar() {
         bindHold(b, kind);
         return b;
     };
+    // видеокружки — только между друзьями и в группах; в обычных диалогах кнопки нет
+    const canVideo = () => (typeof currentGroup !== 'undefined' && !!currentGroup)
+        || (typeof currentDm !== 'undefined' && !!currentDm && currentDm.friend === true);
+    const wantVideo = canVideo();
+    const hasVideo = !!w.querySelector('.rec-btn[data-kind="video"]');
+    if (w.dataset.rec && wantVideo === hasVideo) { syncInputBar(); return; }
+    w.dataset.rec = '1';
+    w.classList.add('compact');
+    w.querySelectorAll('.rec-btn').forEach(b => b.remove());
     const sendBtn = w.querySelector('.chat-send-btn');
-    w.insertBefore(mk('video', 'fa-video', 'Видеокружок: удерживайте кнопку для записи'), sendBtn);
+    if (wantVideo) w.insertBefore(mk('video', 'fa-video', 'Видеокружок: удерживайте кнопку для записи'), sendBtn);
     w.insertBefore(mk('voice', 'fa-microphone', 'Голосовое сообщение: удерживайте кнопку для записи'), sendBtn);
-    input.addEventListener('input', syncInputBar);
+    if (!input._recBound) { input.addEventListener('input', syncInputBar); input._recBound = 1; }
     syncInputBar();
-    setTimeout(() => runTour('hold', [{ sel: '.rec-btn[data-kind="voice"]', title: 'Голос и видеокружки', text: 'Удерживайте микрофон — запишется голосовое, камеру — видеокружок. Отпустили — отправилось. Смахните влево — отмена, вверх — запись без удержания. Записи и фото в переписке хранятся 30 дней.' }]), 900);
 }
 
 const _openDmChat = openDmChat;

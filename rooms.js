@@ -244,4 +244,3 @@ function homeTour() {
     };
     setTimeout(run, 1500);
 }
-window.addEventListener('load', homeTour);

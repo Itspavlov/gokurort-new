@@ -44,14 +44,9 @@ function frActions(p) {
     return `<div class="fr-acts">
         <button type="button" data-fr="write" data-id="${id}" title="Написать"><i class="fas fa-comment-dots"></i></button>
         <button type="button" data-fr="group" data-id="${id}" title="Пригласить в группу"><i class="fas fa-users"></i></button>
-        <button type="button" data-fr="lead" data-id="${id}" title="Поделиться клиентом"><i class="fas fa-share-nodes"></i></button>
+
         <button type="button" data-fr="remove" data-id="${id}" title="Удалить из друзей"><i class="fas fa-user-minus"></i></button>
     </div>`;
-}
-
-function frWait(ms) {
-    const m = Math.ceil(ms / 60000), h = Math.floor(m / 60), mm = m % 60;
-    return h ? h + ' ч' + (mm ? ' ' + mm + ' мин' : '') : m + ' мин';
 }
 
 function friendsHTML(d) {
@@ -66,35 +61,32 @@ function friendsHTML(d) {
             <span class="fr-req-btns">
                 <button type="button" class="fr-ok" data-fr="accept" data-id="${e(r.requestId)}">Принять</button>
                 <button type="button" class="fr-no" data-fr="decline" data-id="${e(r.requestId)}">Отклонить</button>
-            </span></div>`).join('')}</div>` : '';
+            </span></div>`).join(``)}</div>` : '';
 
-    const rows = friends.length ? friends.map(f => `<div class="fr-row">
-            ${frAvatar(f)}<b>${e(f.name)}</b><small>№ ${e(f.code)}</small>${frActions(f)}</div>`).join('')
-        : '<p class="pf-empty">Пока никого. Добавьте друга по номеру аккаунта — он виден в профиле.</p>';
+    // у каждого друга: написать, добавить в группу, удалить; тап по строке — его профиль
+    const rows = friends.length ? friends.map(f => `<div class="fr-row" data-fr-open="${e(String(f.id))}">
+            ${frAvatar(f)}<b>${e(f.name)}</b><small>№ ${e(f.code)}</small>${frActions(f)}</div>`).join(``)
+        : '<p class="pf-empty">Пока никого. Добавьте друга по телефону, ID, имени или номеру аккаунта.</p>';
 
     const out = outgoing.length ? `<div class="form-h" style="margin:14px 2px 6px">Отправленные заявки</div>
         <div class="fr-list">${outgoing.map(r => `<div class="fr-row">${frAvatar(r.to)}<b>${e(r.to.name)}</b>
-            <small>ждём ответа · № ${e(r.to.code)}</small></div>`).join('')}</div>` : '';
-
-    const nm = d.cardsCount != null ? `<div class="fr-lims">
-        <div class="fr-lim"><span>Объявлений</span><b>${d.cardsCount} из ${d.maxCards || 20}</b></div>
-        <div class="fr-lim"><span>Следующая публикация</span><b>${d.cooldownMs > 0 ? 'через ' + frWait(d.cooldownMs) : 'можно сейчас'}</b></div>
-    </div>` : '';
+            <small>ждём ответа · № ${e(r.to.code)}</small></div>`).join(``)}</div>` : '';
 
     return `
-        <p class="auth-note">Друзья — это люди, с которыми можно переписываться, создавать общие группы и передавать клиентов, если у вас нет свободных мест.</p>
-        <button type="button" class="primary-btn wide-btn" data-fr="add"><i class="fas fa-user-plus"></i> Добавить друга по номеру</button>
-        <div class="fr-add" hidden>
-            <label class="field"><span>Номер аккаунта (5 цифр)</span><input type="text" id="frCode" inputmode="numeric" maxlength="5" placeholder="12345"></label>
-            <button type="button" class="primary-btn wide-btn" data-fr="send">Отправить заявку</button>
-        </div>
-        ${reqs}
+        <p class="auth-note">Друзья — это люди, с которыми можно переписываться, отправлять видеокружки, создавать общие группы, помогать друг другу по бизнесу и многое другое.</p>
         <div class="form-h" style="margin:14px 2px 6px">Мои друзья (${friends.length})</div>
         <div class="fr-list">${rows}</div>
+        ${reqs}
         ${out}
-        ${nm}
-        <p class="auth-note" style="margin-top:10px">Ваш номер аккаунта: <b>${e(d.code || '—')}</b>. Покажите его тому, кто хочет добавить вас в друзья.</p>`;
+        <button type="button" class="primary-btn wide-btn" style="margin-top:14px" data-fr="add"><i class="fas fa-user-plus"></i> Добавить друга</button>
+        <div class="fr-add" hidden>
+            <label class="field"><span>Телефон, ID, имя или номер аккаунта</span><input type="text" id="frCode" maxlength="60" placeholder="+7 900 000-00-00 или Иван"></label>
+            <button type="button" class="primary-btn wide-btn" data-fr="send">Отправить заявку</button>
+            <p class="auth-note" style="margin:8px 4px 0">Найти можно по номеру телефона из объявления, по ID (u_…), по имени или по номеру аккаунта.</p>
+        </div>
+        <p class="auth-note" style="margin-top:12px">Ваш номер аккаунта: <b>${e(d.code || '—')}</b>. Покажите его тому, кто хочет добавить вас в друзья.</p>`;
 }
+
 
 
 // Экран «Друзья»: список, заявки, добавление по номеру
@@ -128,14 +120,19 @@ function openFriends() {
 
         el.addEventListener('click', async (ev) => {
             const b = ev.target.closest('[data-fr]');
-            if (!b) return;
+            if (!b) {
+                // тап по строке друга — его профиль
+                const row = ev.target.closest('[data-fr-open]');
+                if (row && row.dataset.frOpen) { closeSheet(); if (typeof openUserProfile === 'function') openUserProfile({ id: row.dataset.frOpen }); }
+                return;
+            }
             const act = b.dataset.fr, id = b.dataset.id || '';
             if (act === 'add') { const box = el.querySelector('.fr-add'); if (box) { box.hidden = !box.hidden; const i = box.querySelector('#frCode'); if (i && !box.hidden) i.focus(); } return; }
             if (act === 'send') {
-                const code = (el.querySelector('#frCode').value || '').trim();
-                if (!/^\d{5}$/.test(code)) { showToast('Номер аккаунта — 5 цифр'); return; }
+                const q = (el.querySelector('#frCode').value || '').trim();
+                if (q.length < 2) { showToast('Введите телефон, ID, имя или номер аккаунта'); return; }
                 b.disabled = true;
-                const r = await friendsAction('POST', '/api/friends/request', { code });
+                const r = await friendsAction('POST', '/api/friends/request', { q });
                 b.disabled = false;
                 if (!r || !r.ok) { showToast((r && r.message) || 'Не удалось отправить заявку'); return; }
                 showToast(r.status === 'accepted' ? 'Теперь вы друзья' : 'Заявка отправлена');
@@ -161,7 +158,7 @@ function openFriends() {
             }
             if (act === 'write') { closeSheet(); frWrite(id); return; }
             if (act === 'group') { frInviteToGroup(id, b); return; }
-            if (act === 'lead') { closeSheet(); if (typeof openLeadForm === 'function') openLeadForm(id); else showToast('Не удалось открыть форму'); return; }
+
         });
     });
 }

@@ -945,3 +945,12 @@
 .lead-facts i{margin-right:4px;opacity:.7}
 .lead-btns{display:flex;gap:8px;margin-top:10px}
 .lead-btns .primary-btn,.lead-btns .ghost-btn{flex:1;padding:9px 12px;border-radius:12px;font:inherit;cursor:pointer}
+/* ===== Друзья: строка-кнопка и выбор друзей для группы ===== */
+.fr-row[data-fr-open]{cursor:pointer}
+.fr-row[data-fr-open]:active{background:rgba(128,128,128,.10)}
+.fr-picks{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+.fr-pick{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:12px;cursor:pointer}
+.fr-pick:active{background:rgba(128,128,128,.10)}
+.fr-pick input{width:20px;height:20px;accent-color:#2FA66A;flex:none}
+.fr-pick b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr-pick small{opacity:.6;font-size:12px;flex:none}

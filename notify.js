@@ -144,14 +144,13 @@ window.showToast = function (message) {
 };
 
 // ---------- ПЕРЕХОД ПО УВЕДОМЛЕНИЮ ----------
-const OPEN_RE = /^(?:(?:dm|group):[\w-]{1,60}|room:(?:housing(?:-[a-z]{3,12})?|work|market|services|dating|trips)|listing:l_[\w-]{1,40}|service:[\w-]{1,40}:[\w-]{1,40}|reviews:u_[\w-]{1,40}|pubs:(?:housing|work|trips|services)(?::(?:ads|req))?|verify|profile|friends|leads)$/;
+const OPEN_RE = /^(?:(?:dm|group):[\w-]{1,60}|room:(?:housing(?:-[a-z]{3,12})?|work|market|services|dating|trips)|listing:l_[\w-]{1,40}|service:[\w-]{1,40}:[\w-]{1,40}|reviews:u_[\w-]{1,40}|pubs:(?:housing|work|trips|services)(?::(?:ads|req))?|verify|profile|friends)$/;
 
 function openTarget(target) {
     if (typeof target !== 'string' || !OPEN_RE.test(target)) return;
     const [kind, id, sub] = target.split(':');
     if (kind === 'profile') { switchTab('profile'); return; }
     if (kind === 'friends') { switchTab('profile'); setTimeout(() => { if (typeof openFriends === 'function') openFriends(); }, 250); return; }   // заявки в друзья и список друзей
-    if (kind === 'leads') { switchTab('profile'); setTimeout(() => { if (typeof openLeads === 'function') openLeads(); }, 250); return; }       // «поделиться клиентом»
     if (kind === 'verify') { switchTab('profile'); setTimeout(() => { if (typeof openVerify === 'function') openVerify(); }, 250); return; }   // окно «Верификация»
     if (kind === 'pubs') { if (typeof pubGoto === 'function') pubGoto(id, sub); else switchTab('mypubs'); return; }              // «Мои публикации», нужный раздел
     if (kind === 'service') { if (typeof openServiceView === 'function') openServiceView(id); return; }

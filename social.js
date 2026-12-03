@@ -595,12 +595,16 @@ function openCreateGroupSheet(afterCreate) {
                 const err = el.querySelector('#grpErr');
                 if (name.length < 2) { err.textContent = 'Название: от 2 символов'; return; }
                 const btn = el.querySelector('#grpCreate'); btn.disabled = true;
-                socketAsk('group-create', { name, photo: st.photo || undefined }, (res) => {
+                socketAsk('group-create', { name, photo: st.photo || undefined }, async (res) => {
                     btn.disabled = false;
                     if (!res.ok) { err.textContent = res.message || 'Не удалось создать'; return; }
                     closeSheet();
                     refreshGroupsCache();
-                    openInviteSheet(res.group, afterCreate);
+                    // если есть друзья — сразу предлагаем добавить их в группу
+                    const fr = await friendsApi();
+                    const friends = fr && fr.ok ? (fr.friends || []) : [];
+                    if (friends.length) openAddFriendsToGroup(res.group, friends, () => openInviteSheet(res.group, afterCreate));
+                    else openInviteSheet(res.group, afterCreate);
                 });
             };
             el.querySelector('#grpCreate').addEventListener('click', go);
@@ -611,6 +615,35 @@ function openCreateGroupSheet(afterCreate) {
 
 function inviteLink(code) {
     return shareLink('/?join=' + encodeURIComponent(code));
+}
+
+// Сразу после создания группы: добавить друзей (если они есть)
+function openAddFriendsToGroup(group, friends, done) {
+    const e = escapeHtml;
+    const rows = friends.map(f => `
+        <label class="fr-pick">
+            <input type="checkbox" value="${e(String(f.id))}">
+            <span class="chat-avatar" data-avn="${avEsc(f.name)}" style="background:${dmColor(f.name)}">${avInner(f.name)}</span>
+            <b>${e(f.name)}</b><small>№ ${e(f.code || '')}</small>
+        </label>`).join('');
+    openSheet('Друзья в группу', `
+        <p class="auth-note" style="margin:0 4px 12px">Отметьте друзей — они сразу окажутся в «${e(group.name)}» и смогут вместе с вами выбирать жильё и развлечения.</p>
+        <div class="fr-picks" id="grpPicks">${rows}</div>
+        <button type="button" class="primary-btn wide-btn" id="grpAddFriends" style="margin-top:12px"><i class="fas fa-user-plus"></i> Добавить в группу</button>
+        <button type="button" class="ghost-btn wide-btn" id="grpSkipFriends" style="margin-top:8px">Пропустить</button>`, (el) => {
+        const finish = () => { closeSheet(); if (done) done(); };
+        el.querySelector('#grpSkipFriends').onclick = finish;
+        el.querySelector('#grpAddFriends').onclick = () => {
+            const ids = [...el.querySelectorAll('#grpPicks input:checked')].map(i => i.value);
+            if (!ids.length) { finish(); return; }
+            const btn = el.querySelector('#grpAddFriends'); btn.disabled = true;
+            let left = ids.length;
+            ids.forEach(fid => socketAsk('group-invite', { groupId: group.id, friendId: fid }, () => {
+                left--;
+                if (left <= 0) { refreshGroupsCache(); showToast('Друзья добавлены в группу'); finish(); }
+            }));
+        };
+    });
 }
 
 function openInviteSheet(group, afterDone) {
