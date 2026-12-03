@@ -80,7 +80,7 @@ function tfLoad(force) {
     Promise.all([get('/api/afisha'), get('/api/services?limit=12')]).then(([a, s]) => {
         if (a && a.ok) tfAfisha = a.items || [];
         if (s && s.ok) tfSvc = s.services || [];
-        tfReady = !!((a && a.ok) || (d && d.ok) || (s && s.ok));
+        tfReady = !!((a && a.ok) || (s && s.ok));
         tfAt = Date.now();
     }).finally(() => { tfBusy = false; renderFeatured(); if (tfAgain) { tfAgain = false; tfLoad(true); } });
 }
