@@ -965,3 +965,6 @@
 /* Лента: карточка на модерации */
 .chat-message.ad-pending .chat-bubble{opacity:.62;filter:grayscale(.85)}
 .chat-message.ad-pending .chat-bubble-wrap{position:relative}
+
+.chat-message.ad-pending{position:relative}
+.ad-pending-badge{z-index:5}
