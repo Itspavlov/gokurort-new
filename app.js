@@ -849,7 +849,8 @@ function renderHousingMessage(ad) {
     const sl = adSlidesHTML(ad);
     const fav = remote && typeof favIds !== 'undefined' && favIds.has(ad.id);
     return `
-        <div class="chat-message chat-message-ad" data-id="ad_${id}" data-ad-id="${id}"${(ad.updated || ad.created) ? ` data-ts="${Number(ad.updated || ad.created)}"` : ''} onclick="openListing('${id}')">
+        <div class="chat-message chat-message-ad${ad.pending ? ' ad-pending' : ''}" data-id="ad_${id}" data-ad-id="${id}"${(ad.updated || ad.created) ? ` data-ts="${Number(ad.updated || ad.created)}"` : ''} onclick="openListing('${id}')">
+            ${ad.pending ? '<div class="ad-pending-badge"><i class="fas fa-shield-halved"></i> На модерации · видна только вам</div>' : ''}
             <div class="chat-bubble-wrap">
                 <div class="chat-bubble">
                     <div class="chat-ad-image">
