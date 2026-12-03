@@ -427,6 +427,6 @@ function pubShowInFeed(o) {
 
 // новая услуга: показываем ленту «Готовые услуги» и плитку автора
 function pubShowService(s) {
-    window._reqSecOverride = '';
+    window._reqSecOverride = ''; if (typeof openServicesScreen === 'function') openServicesScreen();
     if (s && s.id) pubFlash('.sv-tile[data-id="' + String(s.id).replace(/"/g, '') + '"]');
 }
