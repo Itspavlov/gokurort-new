@@ -9,7 +9,7 @@ const ONBOARD_SLIDES = [
     { img: 'images/housing-slide.jpg?v=3', pos: '50% 25%', kicker: 'Размещение жилья', title: 'Хватит плодить объявления. Разместите всё <em>в одном.</em>', text: 'Создайте один объект и добавьте внутрь все свои домики и номера. У каждого варианта — своя цена, фото и календарь бронирования. Удобно для вас и понятно гостям.' },
     { img: 'images/request.jpg?v=8', pos: '50% 0%', kicker: 'Запросы на жильё', title: 'Не нашли в ленте? <em>Закажите.</em>', text: 'Опишите идеальное жильё: даты, количество гостей и бюджет. Мы сравним ваш запрос с лентой арендодателей, подберём подходящие варианты и пришлём уведомление, как только что-то появится. Хозяева сами напишут вам!' },
     { img: 'images/services.jpg?v=6', pos: '50% 0%', kicker: 'Развлечения', title: 'Кафе, джипинг и морские прогулки — <em>всё рядом</em>.', text: 'Смотрите меню и цены, открывайте точку на карте, пишите или звоните организатору напрямую. А если вы организатор — разместите своё объявление, и вас найдут гости.' },
-    { img: 'images/trips-slide.jpg?v=8', pos: '50% 0%', zoom: 1.15, kicker: 'Поездки', title: 'Ищете поездку? Или <em>готовы подвезти?</em>', text: 'Найдите попутчиков, закажите трансфер или автобус. Разместите объявление как водитель или пассажир, договаривайтесь напрямую и экономьте на дороге.' },
+    { img: 'images/trips-slide.jpg?v=8', pos: '50% 0%', zoom: 1.15, shiftX: 14, kicker: 'Поездки', title: 'Ищете поездку? Или <em>готовы подвезти?</em>', text: 'Найдите попутчиков, закажите трансфер или автобус. Разместите объявление как водитель или пассажир, договаривайтесь напрямую и экономьте на дороге.' },
     { img: 'images/work-slide.jpg?v=5', pos: '50% 0%', kicker: 'Работа на курорте', title: 'Ищете работу? Или <em>сотрудника?</em>', text: 'Найдите сезонную подработку в кафе, отеле или парке развлечений. Нужен сотрудник? Разместите вакансию и общайтесь с кандидатами напрямую.' },
 ];
 
@@ -24,7 +24,7 @@ function openOnboarding(opts) {
         <button type="button" class="ob-skip" id="obSkip">Пропустить</button>
         <div class="ob-track" id="obTrack">${ONBOARD_SLIDES.map((s, i) => `
             <section class="ob-slide" aria-label="${i + 1} из ${n}">
-                <div class="ob-pic"><img src="${s.img}" alt="" style="object-position:${s.pos}${s.zoom ? ';transform:scale(' + s.zoom + ');transform-origin:50% 0%' : ''}"${i ? ' loading="lazy"' : ''}></div>
+                <div class="ob-pic"><img src="${s.img}" alt="" style="object-position:${s.pos}${s.zoom ? ';transform:' + (s.shiftX ? 'translateX(' + s.shiftX + 'px) ' : '') + 'scale(' + s.zoom + ');transform-origin:50% 0%' : ''}"${i ? ' loading="lazy"' : ''}></div>
                 <div class="ob-txt">
                     <div class="ob-kicker">${s.kicker}</div>
                     <h2 class="ob-title">${s.title}</h2>
