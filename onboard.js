@@ -25,9 +25,7 @@ function openOnboarding(opts) {
         <button type="button" class="ob-skip" id="obSkip">Пропустить</button>
         <div class="ob-track" id="obTrack">${ONBOARD_SLIDES.map((s, i) => `
             <section class="ob-slide" aria-label="${i + 1} из ${n}">
-                <div class="ob-pic${s.fit === 'contain' ? ' ob-contain' : ''}">${s.fit === 'contain'
-                    ? `<img class="ob-back" src="${s.img}" alt="" aria-hidden="true"><img class="ob-front" src="${s.img}" alt=""${i ? ' loading="lazy"' : ''}>`
-                    : `<img src="${s.img}" alt="" style="object-position:${s.pos}"${i ? ' loading="lazy"' : ''}>`}</div>
+                <div class="ob-pic"><img src="${s.img}" alt="" style="object-position:${s.pos}"${i ? ' loading="lazy"' : ''}></div>
                 <div class="ob-txt">
                     <div class="ob-kicker">${s.kicker}</div>
                     <h2 class="ob-title">${s.title}</h2>
