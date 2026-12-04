@@ -910,16 +910,24 @@ function saveAdForm() {
     }
     formState._previewOk = false;
     const wasNew = !remoteId && !legacyId;
-    // Мгновенный переход: форма закрывается сразу, публикация идёт в фоне (иначе человек 5 секунд ждёт в форме)
+    // Мгновенный переход: форма прячется сразу (но не уничтожается), публикация идёт в фоне.
+    // Если сервер отказал (стоп-слова, ошибки полей, лимит, дубль) — форма вернётся с тем же содержимым.
     if (wasNew) {
-        closeAdForm();
+        hideAdForm();
         if (typeof pubShowInFeed === 'function') pubShowInFeed({ section: 'housing', kind: 'offer', room: adCat.room, adId: '' });
         showToast('Публикую объявление…');
     }
-    publishAd(ad, remoteId, (ok, saved) => {
-        if (!ok) { if (wasNew) showToast('Не удалось опубликовать — откройте форму и попробуйте снова'); return; }
+    publishAd(ad, remoteId, (ok, saved, err) => {
+        if (!ok) {
+            // данные не теряем: возвращаем заполненную форму на экран
+            if (wasNew) {
+                showAdForm();
+            }
+            return;
+        }
+        closeAdForm();
         if (legacyId) saveMyAds(getMyAds().filter(a => String(a.id) !== String(legacyId)));
-        if (!wasNew) { closeAdForm(); renderProfile(); renderFeatured(); }
+        if (!wasNew) { renderProfile(); renderFeatured(); }
         if (saved && saved._held) {
             showToast(saved._heldMsg || 'Объявление отправлено на проверку');
             if (wasNew && typeof pubShowInFeed === 'function') pubShowInFeed({ section: 'housing', kind: 'offer', room: adCat.room, adId: saved.id });
@@ -937,4 +945,20 @@ function closeAdForm() {
     const screen = document.getElementById('form-screen');
     if (screen) { screen.style.display = 'none'; screen.innerHTML = ''; }
     document.body.style.overflow = '';
+}
+
+// Спрятать форму, не теряя введённое: если публикация не удалась, форма вернётся как была
+function hideAdForm() {
+    formCal = null;
+    const screen = document.getElementById('form-screen');
+    if (screen) screen.style.display = 'none';
+    document.body.style.overflow = '';
+}
+
+function showAdForm() {
+    const screen = document.getElementById('form-screen');
+    if (!screen) return false;
+    screen.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    return true;
 }

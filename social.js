@@ -1573,7 +1573,7 @@ async function publishAd(ad, remoteId, done, force) {
                 const fit = await fitPhoto(p, 330000);
                 if (fit) photos.push(fit);
             }
-            if ((ad.photos || []).length && !photos.length) { showToast('Не удалось подготовить фото'); done(false); return; }
+            if ((ad.photos || []).length && !photos.length) { showToast('Не удалось подготовить фото'); done(false, null, { code: 'PHOTO', message: 'Не удалось подготовить фото' }); return; }
             // обложка делается из первого фото; если оно уже на сервере и обложку пересобрать не вышло, остаётся прежняя
             let thumb = '';
             if (photos[0]) {
@@ -1602,7 +1602,7 @@ async function publishAd(ad, remoteId, done, force) {
                     force: () => publishAd(ad, remoteId, done, true),
                     edit: () => { if (data && data.existingId && typeof openAdForm === 'function') openAdForm(data.existingId); }
                 })) showToast((data && data.message) || 'Не удалось опубликовать');
-                done(false);
+                done(false, null, data || { code: 'FAIL', message: 'Не удалось опубликовать' });
                 return;
             }
             const saved = normalizeRemoteAd(data.listing);
@@ -1613,7 +1613,7 @@ async function publishAd(ad, remoteId, done, force) {
             done(true, saved);
         } catch (e) {
             showToast('Нет связи с сервером. Попробуйте позже.');
-            done(false);
+            done(false, null, { code: 'NETWORK', message: 'Нет связи с сервером. Попробуйте позже.' });
         }
     });
 }
