@@ -909,17 +909,25 @@ function saveAdForm() {
         return;
     }
     formState._previewOk = false;
-    publishAd(ad, remoteId, (ok, saved) => {
-        if (!ok) return;
-        if (legacyId) saveMyAds(getMyAds().filter(a => String(a.id) !== String(legacyId)));
+    const wasNew = !remoteId && !legacyId;
+    // Мгновенный переход: форма закрывается сразу, публикация идёт в фоне (иначе человек 5 секунд ждёт в форме)
+    if (wasNew) {
         closeAdForm();
-        renderProfile();
-        renderFeatured();
-        if (saved && saved._held) { showToast(saved._heldMsg || 'Объявление отправлено на проверку'); return; }   // первая карточка автора ждёт модератора
-        if (!remoteId && typeof pubShowInFeed === 'function') {
-            // новое объявление: сразу в ленту нужного типа жилья, вкладка «Готовые предложения»
+        if (typeof pubShowInFeed === 'function') pubShowInFeed({ section: 'housing', kind: 'offer', room: adCat.room, adId: '' });
+        showToast('Публикую объявление…');
+    }
+    publishAd(ad, remoteId, (ok, saved) => {
+        if (!ok) { if (wasNew) showToast('Не удалось опубликовать — откройте форму и попробуйте снова'); return; }
+        if (legacyId) saveMyAds(getMyAds().filter(a => String(a.id) !== String(legacyId)));
+        if (!wasNew) { closeAdForm(); renderProfile(); renderFeatured(); }
+        if (saved && saved._held) {
+            showToast(saved._heldMsg || 'Объявление отправлено на проверку');
+            if (wasNew && typeof pubShowInFeed === 'function') pubShowInFeed({ section: 'housing', kind: 'offer', room: adCat.room, adId: saved.id });
+            return;
+        }
+        if (wasNew) {
             showToast('Объявление опубликовано в «Жильё · ' + adCat.label + '»');
-            pubShowInFeed({ section: 'housing', kind: 'offer', room: adCat.room, adId: saved ? saved.id : ad.id });
+            if (typeof pubShowInFeed === 'function') pubShowInFeed({ section: 'housing', kind: 'offer', room: adCat.room, adId: saved ? saved.id : ad.id });
         } else showToast('Готово: объявление видно в ленте «Жильё · ' + adCat.label + '»');
     });
 }
