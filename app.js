@@ -824,7 +824,8 @@ function adIsVerified(ad) {
 }
 function adBadgesHTML(ad) {
     const ok = adIsVerified(ad);
-    return `<div class="ad-badges">${ok ? '<span class="vbadge ok"><i class="fas fa-check"></i>Проверен</span>' : '<span class="vbadge no">Не проверен</span>'}${ad.isUrgent ? '<span class="vbadge urgent">Срочно</span>' : ''}</div>`;
+    // в ленте показываем только подтверждение; «не проверен» — внутри карточки объявления
+    return `<div class="ad-badges">${ok ? '<span class="vbadge ok"><i class="fas fa-check"></i>Проверен</span>' : ''}${ad.isUrgent ? '<span class="vbadge urgent">Срочно</span>' : ''}</div>`;
 }
 // На карточке показываем только посёлок, без улицы и дома
 function adTownOnly(loc) {

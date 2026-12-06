@@ -269,7 +269,7 @@ function openDmChat(conv, prefill, messages) {
                 <div class="chat-header-subtitle" id="chatStatus">${e(conv.adTitle || 'личный чат')}</div>
             </div>
         </div>
-        ${conv.hostUnverified ? '<div class="unver-note dm-warn" role="alert"><i class="fas fa-triangle-exclamation"></i><span>Этот арендодатель не проверен. Будьте бдительны</span></div>' : ''}
+        ${(conv.peerUnverified || conv.hostUnverified) ? `<div class="unver-note dm-warn" role="alert"><i class="fas fa-triangle-exclamation"></i><span>Мы ещё не проверили документы ${conv.hostUnverified ? 'этого арендодателя' : 'этого пользователя'} — будьте бдительны. В случае подозрения пожалуйтесь на этого пользователя и заблокируйте диалог.</span></div>` : ''}
         <div class="chat-messages" id="chatMessages">
             <div class="chat-welcome">
                 <div class="chat-welcome-icon"><i class="fas fa-lock"></i></div>
