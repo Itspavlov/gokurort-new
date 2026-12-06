@@ -242,9 +242,7 @@ function openAdMap(opts) {
         if (b.dataset.m === 'close') closeAdMap();
         else if (b.dataset.m === 'filters') openFilterSheet();
         else if (b.dataset.m === 'open') {
-            const id = b.dataset.id;
-            if (findAd(id)) { closeAdMap(); openListing(id); }
-            else fetchFullAd(id, (ok) => { if (ok) { closeAdMap(); openListing(id); } });   // объявления нет в ленте: догружаем одно
+            openAdFromMap(b.dataset.id);   // карта остаётся под объявлением: «назад» вернёт на то же место
         }
     });
     const box = document.getElementById('adMapBox');
