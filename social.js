@@ -1119,11 +1119,10 @@ function openMsgMenu(msgEl) {
     menu.id = 'msgMenu';
     menu.className = 'msg-menu-overlay';
     menu.innerHTML = `<div class="msg-menu" role="menu">
-        <div class="msg-menu-emojis">${['👍', '❤️', '😂', '😮', '😢', '🔥'].map(e => `<button type="button" data-emoji="${e}">${e}</button>`).join('')}</div>
-        <button type="button" class="msg-menu-item" data-act="reply"><i class="fas fa-reply"></i> Ответить</button>
+        ${t.kind === 'ad' ? '' : `<div class="msg-menu-emojis">${['👍', '❤️', '😂', '😮', '😢', '🔥'].map(e => `<button type="button" data-emoji="${e}">${e}</button>`).join('')}</div>`}
+        ${t.kind === 'ad' ? '' : '<button type="button" class="msg-menu-item" data-act="reply"><i class="fas fa-reply"></i> Ответить</button>'}
         ${t.kind === 'ad' ? '<button type="button" class="msg-menu-item" data-act="group"><i class="fas fa-user-group"></i> Добавить в мою группу</button>' : ''}
-        ${t.text ? '<button type="button" class="msg-menu-item" data-act="copy"><i class="fas fa-copy"></i> Копировать</button>' : ''}
-        ${t.kind === 'ad' && t.mine ? '<button type="button" class="msg-menu-item danger" data-act="delete"><i class="fas fa-trash"></i> Удалить объявление</button>' : ''}
+        ${t.text && t.kind !== 'ad' ? '<button type="button" class="msg-menu-item" data-act="copy"><i class="fas fa-copy"></i> Копировать</button>' : ''}
     </div>`;
     document.body.appendChild(menu);
 

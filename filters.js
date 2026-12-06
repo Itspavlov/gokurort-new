@@ -4,7 +4,7 @@
 // по уже загруженным объявлениям: скрывают лишнее в ленте и на карте.
 // ============================================
 const FILTER_KEY = 'yy-filters';
-const FILTER_DEFAULT = { q: '', min: '', max: '', from: '', to: '', guests: 0, sea: 0, amen: [], verified: false };
+const FILTER_DEFAULT = { q: '', min: '', max: '', from: '', to: '', guests: 0, sea: 0, amen: [], verified: false, cat: '' };
 let adFilter = (function () {
     try { const f = JSON.parse(localStorage.getItem(FILTER_KEY) || 'null'); if (f && typeof f === 'object') return { ...FILTER_DEFAULT, ...f, amen: Array.isArray(f.amen) ? f.amen : [] }; } catch (e) {}
     return { ...FILTER_DEFAULT };
@@ -29,6 +29,10 @@ function filterNights(from, to) {
 
 function adPasses(ad, f = adFilter) {
     if (f.q && !fnorm(ad.location + ' ' + ad.title + ' ' + (ad.description || '')).includes(fnorm(f.q))) return false;
+    if (f.cat) {
+        const c = ad.category || (typeof adCategory === 'function' ? adCategory(ad) : '');
+        if (c !== f.cat) return false;
+    }
     const price = Number(ad.priceNum);
     if (f.min !== '' && !(price >= Number(f.min))) return false;
     if (f.max !== '' && !(price <= Number(f.max))) return false;
@@ -44,7 +48,7 @@ function adPasses(ad, f = adFilter) {
 }
 
 function activeFilterCount(f = adFilter) {
-    return (f.q ? 1 : 0) + (f.min !== '' || f.max !== '' ? 1 : 0) + (f.from ? 1 : 0) + (f.guests ? 1 : 0) + (f.sea ? 1 : 0) + (f.amen.length ? 1 : 0) + (f.verified ? 1 : 0);
+    return (f.q ? 1 : 0) + (f.min !== '' || f.max !== '' ? 1 : 0) + (f.from ? 1 : 0) + (f.guests ? 1 : 0) + (f.sea ? 1 : 0) + (f.amen.length ? 1 : 0) + (f.verified ? 1 : 0) + (f.cat ? 1 : 0);
 }
 function roomAds() { return adsForRoom(currentRoom)(getAllAds()); }
 function filteredAds(f = adFilter) { return roomAds().filter(a => adPasses(a, f)); }
@@ -85,15 +89,12 @@ function openFilterSheet() {
     const e = escapeHtml;
     const chip = (on, attr, label) => `<button type="button" class="chip chip-toggle ${on ? 'on' : ''}" ${attr}>${label}</button>`;
     openSheet('Фильтры', `
-        <div class="watch-plate">
-            <label class="watch-top"><span><i class="fas fa-bell"></i> Следить за этим поиском</span><input type="checkbox" id="ffWatchSw"><i class="pref-sw"></i></label>
-            <small>Мы пришлём уведомление, если найдётся что-то подходящее.</small>
-            <button type="button" class="watch-link" id="ffSubs">Мои подписки</button>
-        </div>
+        <div class="f-h">Тип жилья</div>
+        <div class="chip-row" id="ffCat">${[["", "Все"], ["apartment", "Квартира"], ["house", "Дом"], ["hotel", "Отель"], ["room", "Комната"], ["guest", "Гостевой дом"]].map(([v, l]) => chip((f.cat || "") === v, `data-v="${v}"`, l)).join("")}</div>
         <label class="field"><span>Район или улица</span><textarea id="ffQ" rows="1" maxlength="40" placeholder="Например, Витязево">${e(f.q)}</textarea></label>
         <div class="f-row"><label class="field"><span>Цена от, ₽</span><input id="ffMin" type="number" inputmode="numeric" min="0" value="${e(f.min)}"></label>
             <label class="field"><span>до, ₽</span><input id="ffMax" type="number" inputmode="numeric" min="0" value="${e(f.max)}"></label></div>
-        <div class="f-row"><label class="field"><span>Заезд</span><input id="ffFrom" type="date" value="${e(f.from)}"></label>
+        <div class="f-row f-dates"><label class="field"><span>Заезд</span><input id="ffFrom" type="date" value="${e(f.from)}"></label>
             <label class="field"><span>Выезд</span><input id="ffTo" type="date" value="${e(f.to)}"></label></div>
         <div class="f-h">Гостей</div>
         <div class="chip-row" id="ffGuests">${[[0, 'Любое'], [1, '1+'], [2, '2+'], [3, '3+'], [4, '4+'], [6, '6+']].map(([v, l]) => chip(f.guests === v, `data-v="${v}"`, l)).join('')}</div>
@@ -107,6 +108,8 @@ function openFilterSheet() {
             f.q = el.querySelector('#ffQ').value.trim();
             f.min = el.querySelector('#ffMin').value.trim(); f.max = el.querySelector('#ffMax').value.trim();
             f.from = el.querySelector('#ffFrom').value; f.to = el.querySelector('#ffTo').value;
+            const catOn = el.querySelector('#ffCat .chip.on');
+            f.cat = catOn ? catOn.dataset.v : '';
             if (f.to && f.from && f.to <= f.from) f.to = '';
             f.verified = el.querySelector('#ffVer').checked;
         };
@@ -126,40 +129,15 @@ function openFilterSheet() {
         });
         el.addEventListener('input', recount); el.addEventListener('change', recount);
         el.querySelector('#ffReset').onclick = () => { adFilter = { ...FILTER_DEFAULT, amen: [] }; saveAdFilter(); closeSheet(); applyAdFilters(); refreshAdMap(); };
-        // бегунок «Следить за этим поиском»: включил — подписка сохранена, выключил — удалена
-        const sw = el.querySelector('#ffWatchSw');
-        let watchId = '', watchSig = '';
-        const sigNow = () => searchSig(searchPayload(f).filter);
-        if (getToken() && typeof watchFind === 'function') watchFind(f).then(id => { if (id && sw.isConnected) { watchId = id; watchSig = sigNow(); sw.checked = true; } });
-        sw.addEventListener('change', async () => {
-            read();
-            if (sw.checked) {
-                if (!getToken()) { sw.checked = false; showToast('Войдите, чтобы следить за поиском'); return; }
-                if (!activeFilterCount(f)) { sw.checked = false; showToast('Сначала задайте хотя бы один фильтр'); return; }
-                sw.disabled = true;
-                const id = await watchCreate(f);
-                sw.disabled = false;
-                if (!id) { sw.checked = false; return; }
-                watchId = id; watchSig = sigNow();
-                showToast('Готово! Сообщим, когда появится подходящее жильё');
-            } else if (watchId) {
-                sw.disabled = true;
-                const ok = await watchRemove(watchId);
-                sw.disabled = false;
-                if (!ok) { sw.checked = true; showToast('Не удалось выключить'); return; }
-                watchId = ''; watchSig = '';
-            }
+        el.querySelector('#ffCat').addEventListener('click', (ev) => {
+            const b = ev.target.closest('.chip'); if (!b) return;
+            el.querySelectorAll('#ffCat .chip').forEach(x => x.classList.toggle('on', x === b));
+            recount();
         });
-        el.querySelector('#ffApply').onclick = async () => {
+        el.querySelector('#ffApply').onclick = () => {
             read();
-            // если условия поменяли после включения, подписка обновляется под них
-            if (sw.checked && watchId && watchSig !== sigNow()) {
-                await watchRemove(watchId);
-                watchId = activeFilterCount(f) ? await watchCreate(f) : '';
-            }
             adFilter = f; saveAdFilter(); closeSheet(); applyAdFilters(); refreshAdMap();
         };
-        el.querySelector('#ffSubs').onclick = () => openSearchSubs();
         recount();
     });
 }
@@ -184,7 +162,7 @@ function shortPrice(ad) {
 // те же правила, что у подписки на поиск: сервер сам отберёт подходящие
 function adMapServerFilter() {
     const f = adFilter, cat = (typeof housingCatByRoom === 'function' && typeof currentRoom === 'string') ? housingCatByRoom(currentRoom).id : 'all';
-    const o = { q: f.q || '', min: f.min, max: f.max, from: f.from || '', to: f.to || '', guests: f.guests || 0, sea: f.sea || 0, amen: f.amen || [], verified: !!f.verified, cat: cat === 'all' ? '' : cat };
+    const o = { q: f.q || '', min: f.min, max: f.max, from: f.from || '', to: f.to || '', guests: f.guests || 0, sea: f.sea || 0, amen: f.amen || [], verified: !!f.verified, cat: f.cat || (cat === 'all' ? '' : cat) };
     return JSON.stringify(o);
 }
 

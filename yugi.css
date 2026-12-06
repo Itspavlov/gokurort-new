@@ -324,6 +324,9 @@
 .filter-sum button { background: none; border: 0; color: var(--sun-2, #FFB35C); font: 700 12.5px var(--font); cursor: pointer; }
 .f-row { display: flex; gap: 10px; flex-wrap: wrap; } .f-row .field { flex: 1 1 140px; min-width: 0; }
 .f-row input[type=date] { min-width: 0; }
+.f-row.f-dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.f-row.f-dates .field { flex: none; min-width: 0; }
+.f-row.f-dates input[type=date] { width: 100%; box-sizing: border-box; }
 .f-h { font: 700 13px var(--font); color: var(--text-secondary); margin: 16px 2px 8px; }
 .f-actions { display: flex; gap: 10px; margin-top: 16px; position: sticky; bottom: 0; padding: 10px 0 2px; background: linear-gradient(to top, var(--bg) 78%, transparent); z-index: 3; } .f-actions .primary-btn { flex: 1; } .f-actions .ghost-btn { flex-shrink: 0; }
 
