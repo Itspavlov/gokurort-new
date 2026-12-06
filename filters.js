@@ -201,10 +201,17 @@ function scrollStripTo(id, smooth = true) {
     box.scrollTo({ left: Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2), behavior: smooth ? 'smooth' : 'auto' });
 }
 
-// открыть объявление прямо с карты (по цене)
+// открыть объявление прямо с карты (по цене): карту не закрываем, чтобы «назад» вернул на то же место
 function openAdFromMap(id) {
-    if (findAd(id)) { closeAdMap(); openListing(id); return; }
-    fetchFullAd(id, (ok) => { if (ok) { closeAdMap(); openListing(id); } });   // объявления нет в ленте: догружаем одно
+    const open = (aid) => {
+        if (typeof openListing !== 'function') return;
+        openListing(aid);
+        // объявление должно быть выше карты (у карты z-index 700)
+        const ls = document.getElementById('listing-screen');
+        if (ls) ls.style.zIndex = '760';
+    };
+    if (findAd(id)) { open(id); return; }
+    fetchFullAd(id, (ok) => { if (ok) open(id); });   // объявления нет в ленте: догружаем одно
 }
 
 // выбрали карточку (тапом или прокруткой) — подсвечиваем метку и подводим карту
@@ -252,8 +259,7 @@ function openAdMap(opts) {
             const it = ev.target.closest('.admap-item'); if (!it) return;
             const id = it.dataset.id;
             selectStripItem(id);
-            if (findAd(id)) { closeAdMap(); openListing(id); }
-            else fetchFullAd(id, (ok) => { if (ok) { closeAdMap(); openListing(id); } });
+            openAdFromMap(id);
         });
         let stTimer = null;
         stripBox.addEventListener('scroll', () => {

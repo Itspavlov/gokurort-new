@@ -2885,3 +2885,7 @@ html.on-home-top { background-color: var(--hero-top); }
 .admap-item b { font: 700 13px var(--font-display, var(--font)); color: var(--sun-2, #FFB35C); }
 .admap-item .i-title { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .admap-item small { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Объявление всегда выше карты (карта z-index 700), чтобы «назад» возвращал на ту же карту */
+#listing-screen { z-index: 750; }
+
