@@ -201,6 +201,12 @@ function scrollStripTo(id, smooth = true) {
     box.scrollTo({ left: Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2), behavior: smooth ? 'smooth' : 'auto' });
 }
 
+// открыть объявление прямо с карты (по цене)
+function openAdFromMap(id) {
+    if (findAd(id)) { closeAdMap(); openListing(id); return; }
+    fetchFullAd(id, (ok) => { if (ok) { closeAdMap(); openListing(id); } });   // объявления нет в ленте: догружаем одно
+}
+
 // выбрали карточку (тапом или прокруткой) — подсвечиваем метку и подводим карту
 function selectStripItem(id, fromScroll) {
     adMapSel = String(id);
@@ -208,7 +214,7 @@ function selectStripItem(id, fromScroll) {
     markSelected();
     const ad = findAd(adMapSel) || adMapSeen.get(String(adMapSel));
     if (ad && Array.isArray(ad.coords) && adMap) {
-        try { adMap.setView(ad.coords, Math.max(adMap.getZoom(), 15), true); } catch (e) {}
+        try { adMap.setView(ad.coords, adMap.getZoom(), true); } catch (e) {}   // только подводим, без «прыжка» масштаба
     }
     if (!fromScroll) scrollStripTo(adMapSel);
 }
@@ -335,7 +341,12 @@ function paintAdMapView(d) {
         const key = 'p' + p.id + ':' + (p.priceNum || 0);
         want.set(key, { key, coords: p.coords, size: [64, 30], anchor: [32, 30],
             html: `<div class="ad-pin show" data-id="${e(String(p.id))}">${e(shortPrice(p))}</div>`,
-            onClick: () => { adMapSel = String(p.id); paintAdMapCard(); markSelected(); } });
+            onClick: () => {
+                adMapSel = String(p.id); markSelected();
+                const view = document.getElementById('adMapView');
+                if (view && view.classList.contains('split')) { openAdFromMap(String(p.id)); return; }   // нажали на цену — сразу карточка
+                paintAdMapCard();
+            } });
     });
     // убираем только то, чего в новом кадре нет; остальное не трогаем, поэтому карта не мигает
     for (const [k, m] of adMapMarks) if (!want.has(k)) { try { m.rec.remove(); } catch (x) {} adMapMarks.delete(k); }
