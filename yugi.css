@@ -2870,3 +2870,18 @@ html.on-home-top { background-color: var(--hero-top); }
 /* ---------- Фото в переписке удалено по сроку хранения ---------- */
 .dm-photo-gone { display: flex; align-items: center; gap: 8px; max-width: min(240px, 62vw); padding: 12px; border-radius: 12px; background: rgba(128, 140, 160, .16); font: 600 12.5px/1.35 var(--font); color: var(--text-secondary); }
 .dm-photo-gone i { flex: none; font-size: 16px; opacity: .7; }
+
+/* ---------- карта + лента результатов (как на Авито) ---------- */
+.admap.split .admap-map { flex: 0 0 52%; }
+.admap.split .admap-card { display: none !important; }
+.admap-strip { display: none; flex: 1 1 auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; gap: 10px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.admap-strip::-webkit-scrollbar { display: none; }
+.admap.split .admap-strip { display: flex; }
+.admap-item { flex: 0 0 74%; max-width: 310px; scroll-snap-align: center; display: flex; flex-direction: column; padding: 0; border: 1px solid var(--glass-border); border-radius: 18px; background: var(--glass-strong, rgba(255,255,255,.08)); overflow: hidden; text-align: left; color: var(--text); }
+.admap-item.sel { border-color: var(--sun, #FFB35C); box-shadow: 0 0 0 2px rgba(255,179,92,.45); }
+.admap-item > img, .admap-item .admap-noimg { width: 100%; height: 104px; object-fit: cover; display: flex; align-items: center; justify-content: center; background: linear-gradient(145deg, #173449, #0F2F3F); color: rgba(255,255,255,.5); flex: none; }
+.admap-item .i-body { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; min-width: 0; }
+.admap-item b { font: 700 14px var(--font-display, var(--font)); color: var(--sun-2, #FFB35C); }
+.admap-item .i-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admap-item small { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admap-empty { margin: auto; padding: 20px; text-align: center; color: var(--text-muted); font-size: 14px; }

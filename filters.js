@@ -91,7 +91,7 @@ function openFilterSheet() {
     openSheet('Фильтры', `
         <div class="f-h">Тип жилья</div>
         <div class="chip-row" id="ffCat">${[["", "Все"], ["apartment", "Квартира"], ["house", "Дом"], ["hotel", "Отель"], ["room", "Комната"], ["guest", "Гостевой дом"]].map(([v, l]) => chip((f.cat || "") === v, `data-v="${v}"`, l)).join("")}</div>
-        <label class="field"><span>Район или улица</span><textarea id="ffQ" rows="1" maxlength="40" placeholder="Например, Витязево">${e(f.q)}</textarea></label>
+        <label class="field"><span>Улица</span><textarea id="ffQ" rows="1" maxlength="40" placeholder="ул. Ленина">${e(f.q)}</textarea></label>
         <div class="f-row"><label class="field"><span>Цена от, ₽</span><input id="ffMin" type="number" inputmode="numeric" min="0" value="${e(f.min)}"></label>
             <label class="field"><span>до, ₽</span><input id="ffMax" type="number" inputmode="numeric" min="0" value="${e(f.max)}"></label></div>
         <div class="f-row f-dates"><label class="field"><span>Заезд</span><input id="ffFrom" type="date" value="${e(f.from)}"></label>
@@ -136,7 +136,10 @@ function openFilterSheet() {
         });
         el.querySelector('#ffApply').onclick = () => {
             read();
-            adFilter = f; saveAdFilter(); closeSheet(); applyAdFilters(); refreshAdMap();
+            adFilter = f; saveAdFilter(); closeSheet(); applyAdFilters();
+            // «Показать» открывает карту с результатами: сверху карта, снизу лента
+            if (document.getElementById('adMapView')) { refreshAdMap(); paintAdMapStrip(); }
+            else openAdMap({ strip: true });
         };
         recount();
     });
@@ -166,14 +169,59 @@ function adMapServerFilter() {
     return JSON.stringify(o);
 }
 
-function openAdMap() {
+// ---------- лента результатов под картой (как на Авито): листаешь карточки — карта показывает выбранную ----------
+function adMapStripAds() {
+    const all = filteredAds();
+    const withPoint = all.filter(a => Array.isArray(a.coords));
+    return withPoint.length ? withPoint : all;
+}
+
+function paintAdMapStrip() {
+    const box = document.getElementById('adMapStrip');
+    if (!box) return;
+    const e = escapeHtml, list = adMapStripAds();
+    if (!list.length) { box.innerHTML = '<p class="admap-empty">Ничего не нашлось — измените условия</p>'; return; }
+    box.innerHTML = list.slice(0, 40).map(a => {
+        const img = a.image ? `<img src="${e(a.image)}" alt="" loading="lazy">` : '<span class="admap-noimg"><i class="fas fa-image"></i></span>';
+        const sea = a.coords && a.beach ? fmtDist(distMeters(a.coords, a.beach)) + ' до моря' : '';
+        const place = (typeof adTownOnly === 'function' ? adTownOnly(a.location) : a.location) || '';
+        return `<button type="button" class="admap-item${String(a.id) === String(adMapSel) ? ' sel' : ''}" data-id="${e(String(a.id))}">
+            ${img}
+            <span class="i-body"><b>${e(a.price || '')}</b><span class="i-title">${e(a.title || '')}</span><small>${e([place, sea].filter(Boolean).join(' · '))}</small></span>
+        </button>`;
+    }).join('');
+    if (adMapSel) scrollStripTo(adMapSel, false);
+}
+
+function scrollStripTo(id, smooth = true) {
+    const box = document.getElementById('adMapStrip');
+    if (!box) return;
+    const el = box.querySelector(`.admap-item[data-id="${CSS.escape(String(id))}"]`);
+    if (!el) return;
+    box.scrollTo({ left: Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2), behavior: smooth ? 'smooth' : 'auto' });
+}
+
+// выбрали карточку (тапом или прокруткой) — подсвечиваем метку и подводим карту
+function selectStripItem(id, fromScroll) {
+    adMapSel = String(id);
+    document.querySelectorAll('#adMapStrip .admap-item').forEach(x => x.classList.toggle('sel', x.dataset.id === String(id)));
+    markSelected();
+    const ad = findAd(adMapSel) || adMapSeen.get(String(adMapSel));
+    if (ad && Array.isArray(ad.coords) && adMap) {
+        try { adMap.setView(ad.coords, Math.max(adMap.getZoom(), 15), true); } catch (e) {}
+    }
+    if (!fromScroll) scrollStripTo(adMapSel);
+}
+
+function openAdMap(opts) {
     if (document.getElementById('adMapView')) return;
+    const strip = !!(opts && opts.strip);          // из фильтров: сверху карта, снизу лента результатов
     const view = document.createElement('div');
-    view.id = 'adMapView'; view.className = 'admap';
+    view.id = 'adMapView'; view.className = 'admap' + (strip ? ' split' : '');
     view.innerHTML = `<div class="admap-top"><button type="button" class="chat-back-btn" data-m="close" aria-label="Закрыть карту"><i class="fas fa-xmark"></i></button>
         <div class="admap-title" id="adMapTitle">Жильё на карте</div>
         <button type="button" class="chat-header-btn" data-m="filters" aria-label="Фильтры"><i class="fas fa-sliders"></i></button></div>
-        <div class="admap-map" id="adMapBox"></div><div class="admap-card" id="adMapCard" hidden></div>`;
+        <div class="admap-map" id="adMapBox"></div><div class="admap-strip" id="adMapStrip"${strip ? '' : ' hidden'}></div><div class="admap-card" id="adMapCard" hidden></div>`;
     document.body.appendChild(view);
     view.addEventListener('click', (ev) => {
         const b = ev.target.closest('[data-m]'); if (!b) return;
@@ -189,6 +237,33 @@ function openAdMap() {
     const box = document.getElementById('adMapBox');
     adMapMoved = false; adMapMarks = new Map(); adMapSeen = new Map(); adMapStat = { total: 0, noPoint: 0 };
     box.addEventListener('pointerdown', () => { adMapMoved = true; }, { once: true });
+
+    // лента результатов под картой: тап — открыть объявление, прокрутка — показать объявление на карте
+    if (strip) {
+        const stripBox = document.getElementById('adMapStrip');
+        paintAdMapStrip();
+        stripBox.addEventListener('click', (ev) => {
+            const it = ev.target.closest('.admap-item'); if (!it) return;
+            const id = it.dataset.id;
+            selectStripItem(id);
+            if (findAd(id)) { closeAdMap(); openListing(id); }
+            else fetchFullAd(id, (ok) => { if (ok) { closeAdMap(); openListing(id); } });
+        });
+        let stTimer = null;
+        stripBox.addEventListener('scroll', () => {
+            clearTimeout(stTimer);
+            stTimer = setTimeout(() => {
+                const mid = stripBox.scrollLeft + stripBox.clientWidth / 2;
+                let best = null, bestD = Infinity;
+                stripBox.querySelectorAll('.admap-item').forEach(x => {
+                    const c = x.offsetLeft + x.offsetWidth / 2, d = Math.abs(c - mid);
+                    if (d < bestD) { bestD = d; best = x; }
+                });
+                if (best && best.dataset.id !== String(adMapSel)) selectStripItem(best.dataset.id, true);
+            }, 130);
+        }, { passive: true });
+    }
+
     const token = adMapToken = {};
     // стартуем с посёлка: сразу нужный вид, без «наезда» с дальнего масштаба
     const own = getAllAds().filter(a => Array.isArray(a.coords) && nearTown(a.coords)).map(a => a.coords);
@@ -267,7 +342,12 @@ function paintAdMapView(d) {
     for (const [k, w] of want) if (!adMapMarks.has(k)) adMapMarks.set(k, { rec: adMap.addMarker({ coords: w.coords, group: 'ads', size: w.size, anchor: w.anchor, html: w.html, onClick: w.onClick }) });
     adMapStat = { total: d.total || 0, noPoint: d.noPoint || 0 };
     paintAdMapCard(); markSelected(); paintMapTitle();
-    const view = document.getElementById('adMapView'); if (view) view.classList.remove('intro');
+    const view = document.getElementById('adMapView');
+    if (view && view.classList.contains('split')) {
+        document.querySelectorAll('#adMapStrip .admap-item').forEach(x => x.classList.toggle('sel', x.dataset.id === String(adMapSel)));
+        if (adMapSel) scrollStripTo(adMapSel);
+    }
+    if (view) view.classList.remove('intro');
 }
 
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.getElementById('adMapView') && !document.getElementById('sheet')) closeAdMap(); });
