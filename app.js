@@ -648,8 +648,6 @@ function openGroup(groupId, opts) {
 
 // ---------- ОТКРЫТИЕ ЧАТА ----------
 function openChatRoom(roomId, roomName, roomIcon, ads, opts = {}) {
-    // новый раздел — плашки «Хочу снять» / «Сдать жильё» сразу на месте
-    try { window.dispatchEvent(new Event('yy-room-changed')); } catch (e) {}
     if (socket && currentRoom && currentRoom !== roomId) socket.emit('leave-room', currentRoom);
 
     tabContents.forEach(section => { if (section.id === 'tab-search' && section.style.display !== 'none') return; section.style.display = 'none'; });   // главная остаётся под экраном чата: «Назад» не пересобирает её заново
@@ -1262,42 +1260,4 @@ document.addEventListener('keydown', (ev) => {
     if (!attach()) { const bo = new MutationObserver(() => { if (attach()) bo.disconnect(); }); bo.observe(document.body, { childList: true, subtree: true }); }
     window.addEventListener('scroll', sync, { passive: true });
     sync();
-})();
-
-// ---------- плашки «Хочу снять» / «Сдать жильё» прячутся при прокрутке ленты ----------
-// Человек листает объявления — кнопки не мешают. Прокрутил вверх (или вернулся в начало) — вернулись.
-(function () {
-    let last = 0;
-    let queued = false;
-    // плашка, которая относится к этой ленте: ищем ближайший контейнер с .cards-dock / .dv-dock
-    const dockOf = (box) => {
-        for (let n = box; n && n !== document.body; n = n.parentElement) {
-            const d = n.querySelector ? n.querySelector('.cards-dock, .dv-dock') : null;
-            if (d) return d;
-        }
-        return null;
-    };
-    function apply(box) {
-        queued = false;
-        const dock = dockOf(box);
-        if (!dock) return;
-        const y = box.scrollTop || 0;
-        const down = y > last + 6;
-        const up = y < last - 6;
-        if (down && y > 40) dock.classList.add('dock-hidden');
-        else if (up || y <= 40) dock.classList.remove('dock-hidden');
-        last = y;
-    }
-    document.addEventListener('scroll', (ev) => {
-        const box = ev.target;
-        if (!box || box.nodeType !== 1 || !('scrollTop' in box)) return;
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(() => apply(box));
-    }, true);
-    // при смене раздела лента начинается сверху — плашки сразу на месте
-    window.addEventListener('yy-room-changed', () => {
-        last = 0;
-        document.querySelectorAll('.cards-dock, .dv-dock').forEach((d) => d.classList.remove('dock-hidden'));
-    });
 })();
