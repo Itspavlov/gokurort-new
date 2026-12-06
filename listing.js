@@ -179,6 +179,9 @@ let listingCal = null;
 let listingAd = null;
 let listingSel = { start: null, end: null };
 let listingPhotos = [];
+// стек переходов «другие объявления»: закрытие возвращает к предыдущей карточке
+let listingStack = [];
+let listingReturning = false;
 
 function openListing(adId) {
     const ad = findAd(adId);
@@ -186,6 +189,14 @@ function openListing(adId) {
     // в общем списке у объявлений с сервера только обложка: догружаем все фото
     if (ad.partial) { fetchFullAd(ad.id, (ok) => { if (ok) openListing(adId); }); return; }
     closeListingMap();
+
+    // если карточка уже открыта и открывают другую (например, «ещё у этого хозяина») — запомним текущую
+    if (!listingReturning && listingAd && String(listingAd.id) !== String(adId)) {
+        const opened = document.getElementById('listing-screen');
+        const sc = document.getElementById('listingScroll');
+        if (opened && opened.style.display !== 'none') listingStack.push({ id: listingAd.id, scroll: sc ? sc.scrollTop : 0 });
+    }
+    listingReturning = false;
 
     listingAd = ad;
     listingSel = { start: null, end: null };
@@ -225,7 +236,7 @@ function openListing(adId) {
     // другие объявления хозяина
     const others = getAllAds().filter(a => a.id !== ad.id && getOwner(a).id === owner.id);
     const othersBlock = others.length ? `
-        <section class="l-section">
+        <section class="l-section" id="lstOthers">
             <h2 class="l-h">Ещё у этого хозяина</h2>
             <div class="featured-list featured-list-inner">${others.map(a => `
                 <div class="ad-card" onclick="openListing('${a.id}')">
@@ -268,13 +279,14 @@ function openListing(adId) {
                 <div class="listing-loc"><i class="fas fa-map-marker-alt"></i>${e(ad.location)}</div>
                 ${facts ? `<div class="chip-row">${facts}</div>` : ''}
 
-                <section class="owner-card">
+                <section class="owner-card" id="lstOwner" role="button" tabindex="0" aria-label="Профиль хозяина">
                     <div class="owner-avatar" style="background:${owner.color || '#E8643F'}">${ownerAvatar}</div>
                     <div class="owner-info">
                         <div class="owner-name">${e(owner.name || 'Хозяин')}</div>
                         <div class="owner-sub">${ratingLine}</div>
                         <div class="owner-sub">${[sinceLine, owner.response].filter(Boolean).map(e).join(' · ')}</div>
                     </div>
+                    <i class="fas fa-chevron-right owner-go" aria-hidden="true"></i>
                 </section>
                 ${!mineAd && !adIsVerified(ad) ? `<div class="unver-note"><i class="fas fa-triangle-exclamation"></i><span>Этот ${rent ? 'арендодатель' : 'продавец'} не проверен. Будьте бдительны</span></div>` : ''}
                 ${owner.about ? `<p class="owner-about">${e(owner.about)}</p>` : ''}
@@ -358,6 +370,17 @@ function openListing(adId) {
     // карта открывается по кнопке
     const mapBtn = document.getElementById('listingMapBtn');
     if (mapBtn) mapBtn.onclick = () => openListingMap(ad.id);
+
+    // профиль хозяина: открывается поверх карточки, «назад» возвращает в карточку
+    const ownerRow = document.getElementById('lstOwner');
+    if (ownerRow) {
+        const openOwner = () => {
+            if (mineAd) { closeListing(); if (typeof switchTab === 'function') switchTab('profile'); return; }
+            if (typeof openUserProfile === 'function') openUserProfile({ id: owner.id || ad.ownerId, name: owner.name });
+        };
+        ownerRow.addEventListener('click', openOwner);
+        ownerRow.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openOwner(); } });
+    }
 }
 
 function updateCalSummary() {
@@ -432,6 +455,19 @@ function closeLightbox() {
 
 // ---------- ЗАКРЫТЬ СТРАНИЦУ ----------
 function closeListing() {
+    // пришли из «ещё у этого хозяина» — возвращаемся к предыдущей карточке, к её низу
+    const prev = listingStack.pop();
+    if (prev && typeof findAd === 'function' && findAd(prev.id)) {
+        listingReturning = true;
+        openListing(prev.id);
+        setTimeout(() => {
+            const sc = document.getElementById('listingScroll');
+            if (!sc) return;
+            const others = document.getElementById('lstOthers');
+            sc.scrollTop = others ? Math.max(0, others.offsetTop - 12) : (prev.scroll || 0);
+        }, 40);
+        return;
+    }
     closeLightbox();
     closeListingMap();
     const screen = document.getElementById('listing-screen');
@@ -439,6 +475,7 @@ function closeListing() {
     document.body.style.overflow = '';
     listingAd = null;
     listingCal = null;
+    listingStack = [];
 }
 
 // ---------- НАПИСАТЬ ХОЗЯИНУ (личные сообщения, нужен аккаунт) ----------
