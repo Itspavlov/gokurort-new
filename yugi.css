@@ -2870,3 +2870,8 @@ html.on-home-top { background-color: var(--hero-top); }
 /* ---------- Фото в переписке удалено по сроку хранения ---------- */
 .dm-photo-gone { display: flex; align-items: center; gap: 8px; max-width: min(240px, 62vw); padding: 12px; border-radius: 12px; background: rgba(128, 140, 160, .16); font: 600 12.5px/1.35 var(--font); color: var(--text-secondary); }
 .dm-photo-gone i { flex: none; font-size: 16px; opacity: .7; }
+
+/* Плашки «Хочу снять» / «Сдать жильё»: прячутся, пока листаешь ленту вниз, и возвращаются при прокрутке вверх */
+.cards-dock, .dv-dock { transition: transform .28s cubic-bezier(.2,.9,.3,1), opacity .2s ease; will-change: transform; }
+.cards-dock.dock-hidden, .dv-dock.dock-hidden { transform: translateY(calc(100% + 34px)); opacity: 0; pointer-events: none; }
+
