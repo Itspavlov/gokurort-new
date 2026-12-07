@@ -206,9 +206,6 @@ function openAdFromMap(id) {
     const open = (aid) => {
         if (typeof openListing !== 'function') return;
         openListing(aid);
-        // объявление должно быть выше карты (у карты z-index 700)
-        const ls = document.getElementById('listing-screen');
-        if (ls) ls.style.zIndex = '760';
     };
     if (findAd(id)) { open(id); return; }
     fetchFullAd(id, (ok) => { if (ok) open(id); });   // объявления нет в ленте: догружаем одно

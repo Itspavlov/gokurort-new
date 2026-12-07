@@ -22,12 +22,26 @@
             <h3 class="cp-title">Так увидят вашу карточку</h3>
             <p class="cp-sub">${esc(opts.note || 'Проверьте перед публикацией: фото, название, цену и место.')}</p>
             <div class="cp-stage ${esc(opts.cls || '')}" aria-hidden="true">${opts.html}</div>
+            ${opts.verify ? `<div class="cp-verify">
+                <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                <div class="cp-verify-body">
+                    <b>Пройдите верификацию</b>
+                    <p>На карточке появится отметка проверенного ${esc(opts.verify.who)}. Проверенным людям доверяют больше и охотнее договариваются.</p>
+                    <button type="button" class="primary-btn cp-verify-btn"><i class="fas fa-circle-check"></i> Пройти верификацию</button>
+                </div>
+            </div>` : ''}
             <button type="button" class="primary-btn wide-btn cp-go"><i class="fas fa-paper-plane"></i> ${esc(opts.publishLabel || 'Опубликовать')}</button>
             <button type="button" class="ghost-btn wide-btn cp-back"><i class="fas fa-pen"></i> Вернуться к правке</button>
         </div>`;
         el.addEventListener('click', (ev) => { if (ev.target === el) close(); });
         el.querySelector('.cp-back').addEventListener('click', close);
         el.querySelector('.cp-go').addEventListener('click', () => { close(); try { opts.onPublish && opts.onPublish(); } catch (e) { console.error(e); } });
+        const vb = el.querySelector('.cp-verify-btn');
+        if (vb) vb.addEventListener('click', () => {
+            close();
+            if (typeof openVerify === 'function') openVerify();
+            else showToast('Откройте профиль → «Верификация»');
+        });
         onKey = (ev) => { if (ev.key === 'Escape') close(); };
         document.addEventListener('keydown', onKey);
         // картинки в предпросмотре не должны ждать ленивой загрузки и не трогаются пальцем
@@ -70,11 +84,21 @@
         return { html, cls: 'cp-ad', note: 'Это карточка в ленте. Внутри объявления будут все фото, условия и карта.' };
     }
 
+    // подсказка о верификации: для непроверенных в жилье, развлечениях и поездках
+    function verifyFor(kind, data) {
+        const sec = kind === 'ad' ? 'housing' : kind === 'service' ? 'services' : ((data && data.section) || 'housing');
+        const who = { housing: 'собственника', services: 'организатора', trips: 'водителя' }[sec];
+        if (!who) return null;                                   // у «работы» проверки нет
+        const acc = typeof getAccount === 'function' ? getAccount() : null;
+        const ok = !!(acc && (acc.verifs ? acc.verifs[sec] : (sec === 'housing' ? acc.verified : false)));
+        return ok ? null : { section: sec, who };
+    }
+
     window.cardPreview = function (kind, data, onPublish) {
         const build = { service, request, ad }[kind];
         let r;
         try { r = build(data); } catch (err) { console.error('preview', err); onPublish && onPublish(); return; }   // не получилось нарисовать — не мешаем публикации
-        open({ html: r.html, cls: r.cls, note: r.note, onPublish });
+        open({ html: r.html, cls: r.cls, note: r.note, onPublish, verify: verifyFor(kind, data) });
     };
     window.cardPreviewClose = close;
 })();

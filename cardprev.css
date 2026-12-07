@@ -14,3 +14,11 @@
 .cp-stage.cp-dv, .cp-stage.cp-req { max-width: 440px; margin: 0 auto 16px; }
 .cp-stage.cp-ad { display: flex; justify-content: center; margin-bottom: 16px; }
 .cp-stage.cp-ad .ad-card { width: 240px; flex: none; }
+
+/* подсказка о верификации в предпросмотре карточки */
+.cp-verify { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; padding: 12px 13px; border-radius: 14px; background: rgba(255, 179, 92, .12); border: 1px solid rgba(255, 179, 92, .35); }
+.cp-verify > i { flex: none; color: #FFA23E; font-size: 18px; margin-top: 2px; }
+.cp-verify-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cp-verify-body b { font-size: 14px; }
+.cp-verify-body p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary, rgba(255,255,255,.72)); }
+.cp-verify-btn { align-self: flex-start; padding: 9px 14px; font-size: 13px; }

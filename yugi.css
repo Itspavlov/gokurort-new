@@ -2887,7 +2887,6 @@ html.on-home-top { background-color: var(--hero-top); }
 .admap-item small { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Объявление всегда выше карты (карта z-index 700), чтобы «назад» возвращал на ту же карту */
-#listing-screen { z-index: 750; }
 
 
 /* профиль хозяина открывается по нажатию на карточку владельца в объявлении */
@@ -2923,3 +2922,9 @@ html.on-home-top { background-color: var(--hero-top); }
 .hsup-input { flex: none; display: flex; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--glass-border); }
 .hsup-input input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border-radius: 21px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--text); font: 500 14px var(--font); outline: none; }
 .hsup-input button { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--sun, #FFB35C); color: #3A1406; font-size: 15px; cursor: pointer; }
+
+/* ---------- порядок экранов: карта < объявление < вариант < профиль < диалог ---------- */
+#listing-screen { z-index: 750; }
+#unit-screen { z-index: 755; }
+#user-screen { z-index: 760; }
+#group-screen { z-index: 780; }
