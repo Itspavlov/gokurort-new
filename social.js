@@ -308,7 +308,10 @@ function closeDmChat() {
         const id = window._dmBackListing; window._dmBackListing = null;
         const room = window._dmRoomBefore; window._dmRoomBefore = null;
         // диалог занимал экран ленты: возвращаем раздел, иначе после карточки будет пусто
-        if (room && typeof openGroup === 'function') { try { openGroup(room); } catch (e) {} }
+        if (room && typeof openGroup === 'function') {
+            try { openGroup(room); } catch (e) {}
+            if (typeof applyReqView === 'function') setTimeout(applyReqView, 120);   // та же вкладка, что была
+        }
         const l = document.getElementById('listing-screen');
         if (l && l.style.display !== 'none') {
             const sc = document.getElementById('listingScroll');

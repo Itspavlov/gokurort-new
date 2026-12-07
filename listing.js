@@ -470,12 +470,21 @@ function closeListing() {
     }
     closeLightbox();
     closeListingMap();
+    const backId = listingAd && listingAd.id;
     const screen = document.getElementById('listing-screen');
     if (screen) { screen.style.display = 'none'; screen.innerHTML = ''; }
     document.body.style.overflow = '';
     listingAd = null;
     listingCal = null;
     listingStack = [];
+    // прокручиваем ленту к карточке, из которой заходили, и подсвечиваем её
+    const box = document.getElementById('chatMessages');
+    const card = box && backId ? box.querySelector('.chat-message-ad[data-ad-id="' + (window.CSS && CSS.escape ? CSS.escape(String(backId)) : String(backId)) + '"]') : null;
+    if (card) {
+        try { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { card.scrollIntoView(); }
+        card.classList.add('ad-flash');
+        setTimeout(() => card.classList.remove('ad-flash'), 1400);
+    }
 }
 
 // ---------- НАПИСАТЬ ХОЗЯИНУ (личные сообщения, нужен аккаунт) ----------

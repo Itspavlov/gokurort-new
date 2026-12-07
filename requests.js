@@ -35,12 +35,15 @@ const SEEK_LABELS = {
     services: { tabs: ['Ищут развлечения', 'Предлагают развлечения'], subs: ['сейчас ищут', 'сейчас предлагают'], btns: ['Ищу развлечение', 'Добавить развлечение'] }
 };
 const SEEK_TIP = 'Ваша карточка появится в ленте, и хозяева увидят её и смогут предложить жильё. Мы подберём варианты под ваш запрос и пришлём уведомление, как только найдётся что-то подходящее.';
+const SEEK_TIP_KEY = 'yy-seek-tip';
+const seekTipSeen = () => { try { return localStorage.getItem(SEEK_TIP_KEY) === '1'; } catch (e) { return false; } };
 let seekTipTimer = null;
 function hideSeekTip() { clearTimeout(seekTipTimer); const t = document.getElementById('seekTip'); if (t) t.remove(); }
-// подсказка под вкладкой «Хочу снять»
+// подсказка под вкладкой «Хочу снять» — показываем один раз за всё время
 function showSeekTip(anchor) {
     hideSeekTip();
-    if (!anchor) return;
+    if (!anchor || seekTipSeen()) return;
+    try { localStorage.setItem(SEEK_TIP_KEY, '1'); } catch (e) {}
     const r = anchor.getBoundingClientRect();
     const tip = document.createElement('div');
     tip.id = 'seekTip'; tip.className = 'seek-tip'; tip.setAttribute('role', 'status');

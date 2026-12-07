@@ -2932,3 +2932,7 @@ html.on-home-top { background-color: var(--hero-top); }
 
 /* обязательные поля формы: подсветка тех, что нужно заполнить */
 #form-screen input.invalid, #form-screen textarea.invalid, #form-screen .invalid { border-color: #E5484D !important; box-shadow: 0 0 0 3px rgba(229, 72, 77, .22) !important; }
+
+/* подсветка карточки, к которой вернулись из объявления */
+.chat-message-ad.ad-flash { animation: adFlash 1.2s ease; }
+@keyframes adFlash { 0% { box-shadow: 0 0 0 3px rgba(255, 179, 92, .9); border-radius: 18px; } 100% { box-shadow: 0 0 0 3px rgba(255, 179, 92, 0); border-radius: 18px; } }
