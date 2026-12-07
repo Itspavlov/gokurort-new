@@ -662,6 +662,7 @@ function openChatRoom(roomId, roomName, roomIcon, ads, opts = {}) {
         groupScreen.className = 'group-screen';
         document.getElementById('appMain').appendChild(groupScreen);
     }
+    groupScreen.classList.remove('dm-open');   // это раздел, а не личный диалог: карточки и формы должны быть выше
 
     // Проверяем кэш
     const cachedMessages = messagesCache[roomId];

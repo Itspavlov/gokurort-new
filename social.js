@@ -282,6 +282,7 @@ function openDmChat(conv, prefill, messages) {
             <button class="chat-send-btn" onclick="sendDm()"><i class="fas fa-paper-plane"></i></button>
         </div>`;
     screen.style.display = 'flex';
+    screen.classList.add('dm-open');   // личный диалог всегда поверх карточки и карты
     if (prefill) document.getElementById('chatInput').value = prefill;
 
     const paint = (list) => {
