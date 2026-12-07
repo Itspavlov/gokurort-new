@@ -2929,3 +2929,6 @@ html.on-home-top { background-color: var(--hero-top); }
 #user-screen { z-index: 760; }
 #group-screen { z-index: 300; }
 #group-screen.dm-open { z-index: 780; }   /* только личный диалог — поверх карточки и карты */
+
+/* обязательные поля формы: подсветка тех, что нужно заполнить */
+#form-screen input.invalid, #form-screen textarea.invalid, #form-screen .invalid { border-color: #E5484D !important; box-shadow: 0 0 0 3px rgba(229, 72, 77, .22) !important; }

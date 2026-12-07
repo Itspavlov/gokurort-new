@@ -852,8 +852,24 @@ function saveAdForm() {
 
     const title = val('fmTitle');
     const priceNum = Number(val('fmPrice'));
-    if (title.length < 3) { showToast('Введите название объявления'); return; }
-    if (!priceNum || priceNum <= 0) { showToast('Укажите цену'); return; }
+    const addrRaw = val('fmAddr');
+    const guestsRaw = val('fmGuests');
+
+    // обязательные поля: название, цена, адрес с улицей и номером дома, количество гостей
+    const bad = [];
+    const mark = (id, ok) => { const el = document.getElementById(id); if (!el) return ok; el.classList.toggle('invalid', !ok); if (!ok) bad.push(el); return ok; };
+    const addrOk = addrRaw.length >= 6 && /\d/.test(addrRaw) && /[а-яёa-z]/i.test(addrRaw) && !/^\s*\d+\s*$/.test(addrRaw);
+    document.querySelectorAll('#form-screen .invalid').forEach((el) => el.classList.remove('invalid'));
+    mark('fmTitle', title.length >= 3);
+    mark('fmPrice', priceNum > 0);
+    mark('fmAddr', addrOk);
+    mark('fmGuests', Number(guestsRaw) > 0);
+    if (bad.length) {
+        const first = bad[0];
+        try { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (first.focus) first.focus({ preventScroll: true }); } catch (e) {}
+        showToast(addrRaw && !addrOk ? 'Укажите улицу и номер дома в адресе' : 'Заполните поля, отмеченные красным');
+        return;
+    }
 
     const guests = val('fmGuests');
     const rooms = val('fmRooms');
@@ -915,7 +931,6 @@ function saveAdForm() {
     if (wasNew) {
         hideAdForm();
         if (typeof pubShowInFeed === 'function') pubShowInFeed({ section: 'housing', kind: 'offer', room: adCat.room, adId: '' });
-        showToast('Публикую объявление…');
     }
     publishAd(ad, remoteId, (ok, saved, err) => {
         if (!ok) {

@@ -303,6 +303,18 @@ function closeDmChat() {
     currentDm = null;
     const screen = document.getElementById('group-screen');
     if (screen) screen.style.display = 'none';
+    // пришли из объявления — возвращаемся в карточку, к календарю
+    if (window._dmBackListing) {
+        const id = window._dmBackListing; window._dmBackListing = null;
+        const l = document.getElementById('listing-screen');
+        if (l && l.style.display !== 'none') {
+            const sc = document.getElementById('listingScroll');
+            const cal = document.getElementById('listingCal');
+            setTimeout(() => { if (sc && cal) sc.scrollTop = Math.max(0, cal.offsetTop - 90); }, 30);
+            return;
+        }
+        if (typeof openListing === 'function') { openListing(id); return; }
+    }
     const back = window._dmReturn; window._dmReturn = null;
     if (back === 'svc') { openGroup('services'); return; }
     switchTab('messages', false);
@@ -1566,7 +1578,7 @@ async function fitPhoto(src, maxBytes) {
 // ---------- публикация ----------
 async function publishAd(ad, remoteId, done, force) {
     ensureLogin(async () => {
-        showToast('Публикую объявление...');
+        
         try {
             const photos = [];
             for (const p of (ad.photos || []).slice(0, 6)) {

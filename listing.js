@@ -493,5 +493,6 @@ function openDM(adId) {
     }
     prefill += '. Свободно?';
 
+    window._dmBackListing = String(ad.id);   // «назад» из диалога вернёт в карточку, к календарю
     startDm(owner.name || 'Хозяин', ad, prefill);
 }
