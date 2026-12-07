@@ -577,6 +577,14 @@ function catHint() {
 function wireAdForm(screen) {
     const catBox = screen.querySelector('#fmCat'), catHintEl = screen.querySelector('#fmCatHint');
     if (catHintEl) catHintEl.textContent = catHint();
+    // как только поле заполнено правильно — красная рамка снимается сразу
+    const unwatch = (ev) => {
+        const el = ev.target;
+        if (!el || !el.id || !el.classList || !el.classList.contains('invalid')) return;
+        if (adFieldOk(el.id, el.value)) el.classList.remove('invalid');
+    };
+    screen.addEventListener('input', unwatch);
+    screen.addEventListener('change', unwatch);
     catBox.onclick = (ev) => {
         const b = ev.target.closest('button[data-cat]');
         if (!b) return;
@@ -846,6 +854,16 @@ function updatePickDist() {
 }
 
 // ---------- СОХРАНЕНИЕ ----------
+// обязательные поля карточки: одно правило и для подсветки при вводе, и для проверки при публикации
+function adFieldOk(id, value) {
+    const v = String(value == null ? '' : value).trim();
+    if (id === 'fmTitle') return v.length >= 3;
+    if (id === 'fmPrice') return Number(v) > 0;
+    if (id === 'fmAddr') return v.length >= 6 && /\d/.test(v) && /[а-яёa-z]/i.test(v) && !/^\s*\d+\s*$/.test(v);
+    if (id === 'fmGuests') return Number(v) > 0;
+    return true;
+}
+
 function saveAdForm() {
     const val = (id) => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
     const sale = false, long = formState.term === 'long';
@@ -858,12 +876,12 @@ function saveAdForm() {
     // обязательные поля: название, цена, адрес с улицей и номером дома, количество гостей
     const bad = [];
     const mark = (id, ok) => { const el = document.getElementById(id); if (!el) return ok; el.classList.toggle('invalid', !ok); if (!ok) bad.push(el); return ok; };
-    const addrOk = addrRaw.length >= 6 && /\d/.test(addrRaw) && /[а-яёa-z]/i.test(addrRaw) && !/^\s*\d+\s*$/.test(addrRaw);
+    const addrOk = adFieldOk('fmAddr', addrRaw);
     document.querySelectorAll('#form-screen .invalid').forEach((el) => el.classList.remove('invalid'));
-    mark('fmTitle', title.length >= 3);
-    mark('fmPrice', priceNum > 0);
+    mark('fmTitle', adFieldOk('fmTitle', title));
+    mark('fmPrice', adFieldOk('fmPrice', priceNum));
     mark('fmAddr', addrOk);
-    mark('fmGuests', Number(guestsRaw) > 0);
+    mark('fmGuests', adFieldOk('fmGuests', guestsRaw));
     if (bad.length) {
         const first = bad[0];
         try { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (first.focus) first.focus({ preventScroll: true }); } catch (e) {}
