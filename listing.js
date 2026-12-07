@@ -494,5 +494,6 @@ function openDM(adId) {
     prefill += '. Свободно?';
 
     window._dmBackListing = String(ad.id);   // «назад» из диалога вернёт в карточку, к календарю
+    window._dmRoomBefore = (typeof currentRoom === 'string' && currentRoom) ? currentRoom : null;   // какую ленту восстановить под карточкой
     startDm(owner.name || 'Хозяин', ad, prefill);
 }
