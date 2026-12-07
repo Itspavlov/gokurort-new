@@ -2925,7 +2925,7 @@ html.on-home-top { background-color: var(--hero-top); }
 
 /* ---------- порядок экранов: карта < объявление < вариант < профиль < диалог ---------- */
 #listing-screen, #form-screen { z-index: 750; }
-#unit-screen { z-index: 755; }
+#unit-screen { z-index: 770; }
 #user-screen { z-index: 760; }
 #group-screen { z-index: 300; }
 #group-screen.dm-open { z-index: 780; }   /* только личный диалог — поверх карточки и карты */

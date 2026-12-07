@@ -60,7 +60,7 @@ function showUserProfile(data, ctxAdId, query, tab) {
 
 function closeUserProfile() {
     const el = document.getElementById('user-screen');
-    if (el) el.style.display = 'none';
+    if (el) { el.style.display = 'none'; el.style.zIndex = ''; }
     pv = null;
 }
 
@@ -149,7 +149,7 @@ function onUserScreenClick(ev) {
         const l = pv.data.server ? pv.data.listings.find(a => String(a.id) === card.dataset.ad) : null;
         if (l && typeof openAdFromCard === 'function') openAdFromCard(l); else openListing(card.dataset.ad);
         fromProfile = false;
-        const ls = document.getElementById('listing-screen'); if (ls) ls.style.zIndex = '400';   // поверх профиля
+        const ls = document.getElementById('listing-screen'); if (ls) ls.style.zIndex = '765';   // поверх профиля
         return;
     }
     const b = ev.target.closest('[data-a]'); if (!b) return;

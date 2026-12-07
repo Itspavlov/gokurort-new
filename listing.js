@@ -377,6 +377,8 @@ function openListing(adId) {
         const openOwner = () => {
             if (mineAd) { closeListing(); if (typeof switchTab === 'function') switchTab('profile'); return; }
             if (typeof openUserProfile === 'function') openUserProfile({ id: owner.id || ad.ownerId, name: owner.name });
+            // профиль должен быть выше карточки
+            setTimeout(() => { const us = document.getElementById('user-screen'); if (us) us.style.zIndex = '765'; }, 60);
         };
         ownerRow.addEventListener('click', openOwner);
         ownerRow.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openOwner(); } });
@@ -472,7 +474,7 @@ function closeListing() {
     closeListingMap();
     const backId = listingAd && listingAd.id;
     const screen = document.getElementById('listing-screen');
-    if (screen) { screen.style.display = 'none'; screen.innerHTML = ''; }
+    if (screen) { screen.style.display = 'none'; screen.innerHTML = ''; screen.style.zIndex = ''; }
     document.body.style.overflow = '';
     listingAd = null;
     listingCal = null;
