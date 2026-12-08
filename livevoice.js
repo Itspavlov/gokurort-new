@@ -1,168 +1,376 @@
 'use strict';
 // ============================================
-// LIVEVOICE.JS — «голосом в текст» в личном диалоге (только друзьям).
-//  • речь распознаёт само устройство (Web Speech API), аудио никуда не уходит и не хранится;
-//  • частичная фраза мигает у собеседника «на глазах», готовая — сохраняется в переписку с пометкой «голосом»;
-//  • ограничение: iPhone распознаёт с оговорками (обрывы) — перезапускаем сами.
+// LIVEVOICE.JS — «онлайн-диалог текстом» в личном чате (только друзьям).
+//  • вы нажимаете 🎤 — собеседнику приходит плашка «хочет начать онлайн-диалог», он подтверждает;
+//  • у обоих открывается окно на весь экран: речь распознаётся на устройстве и сразу видна обоим;
+//  • ничего не отправляется в переписку и не сохраняется — это разговор «здесь и сейчас»;
+//  • когда человек молчит, под его облачком видно «…думает».
 // ============================================
 (function () {
     const SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
-    let sess = null;          // { convId, rec, active, recvName }
-    // (облачка живут в DOM: ltBubble-peer и ltBubble-me)
+    const TAIL = 480;          // сколько последних символов речи показываем и отправляем
+    const IDLE = 1600;         // через сколько молчания показываем «думает»
+    const INVITE_TTL = 60000;  // сколько ждём подтверждения, прежде чем считаем, что не ответили
+
+    let live = null;       // открытый онлайн-диалог { convId, peerName, peerText, peerAt, myText, myAt, mic, rec, ... }
+    let pending = null;    // приглашение отправлено, ждём подтверждения { convId, name, timer }
+    let invite = null;     // пришло приглашение, показываем плашку { convId, name, timer }
+    let ticker = null;     // общий таймер «…думает» и досылки текста
 
     const supported = () => !!SR;
+    const byId = (id) => document.getElementById(id);
+    const tail = (s) => String(s || '').slice(-TAIL);
 
-    function plate(on, text) {
-        const box = document.getElementById('group-screen');
-        if (!box) return;
-        let el = document.getElementById('ltPlate');
-        if (!on) { if (el) el.remove(); return; }
-        if (!el) { el = document.createElement('div'); el.id = 'ltPlate'; el.className = 'lt-plate'; box.insertBefore(el, box.querySelector('#chatMessages')); }
-        el.innerHTML = '<i class="fas fa-microphone-lines"></i><span>' + escapeHtml(text) + '</span>';
+    // ---------- окно онлайн-диалога ----------
+    function overlay() {
+        let s = byId('ltScreen');
+        if (s) return s;
+        s = document.createElement('div');
+        s.id = 'ltScreen';
+        s.className = 'lt-screen';
+        s.innerHTML = `
+            <div class="lt-head">
+                <button type="button" class="lt-x" id="ltClose" aria-label="Выйти"><i class="fas fa-xmark"></i></button>
+                <div class="lt-head-mid"><b id="ltPeerName">Собеседник</b><small>онлайн-диалог · в переписку не пишется</small></div>
+                <span class="lt-live"><i class="fas fa-circle"></i>в эфире</span>
+            </div>
+            <div class="lt-body" id="ltBody">
+                <div class="lt-row peer">
+                    <span class="lt-av" id="ltPeerAv">?</span>
+                    <div class="lt-side">
+                        <div class="lt-bubble" id="ltPeerBubble"></div>
+                        <div class="lt-think" id="ltPeerThink" hidden><span class="lt-dots"><i></i><i></i><i></i></span>думает</div>
+                    </div>
+                </div>
+                <div class="lt-row me">
+                    <div class="lt-side">
+                        <div class="lt-bubble mine" id="ltMeBubble"></div>
+                        <div class="lt-think" id="ltMeThink" hidden><span class="lt-dots"><i></i><i></i><i></i></span>говорите…</div>
+                    </div>
+                </div>
+            </div>
+            <div class="lt-foot">
+                <button type="button" class="lt-mic" id="ltMic" aria-label="Говорить"><i class="fas fa-microphone"></i></button>
+                <div class="lt-foot-tip" id="ltTip">Нажмите и говорите — текст появится у собеседника</div>
+            </div>`;
+        document.body.appendChild(s);
+        s.querySelector('#ltClose').onclick = () => { leave(true); showToast('Онлайн-диалог завершён'); };
+        s.querySelector('#ltMic').onclick = () => { if (live) { if (live.mic) stopMic(); else startMic(); } };
+        return s;
     }
 
-    // «живые» облачка: у собеседника (слева) и у автора речи (справа)
-    function bubble(side, text) {
-        const box = document.getElementById('chatMessages');
-        if (!box) return;
-        let el = document.getElementById('ltBubble-' + side);
-        if (!el) {
-            el = document.createElement('div');
-            el.id = 'ltBubble-' + side;
-            el.className = 'live-bubble' + (side === 'me' ? ' mine' : '');
-            el.innerHTML = '<span class="live-dot"></span><span class="live-text"></span>';
-            box.appendChild(el);
-        }
-        el.querySelector('.live-text').textContent = text || '…';
-        box.scrollTop = box.scrollHeight;
+
+    function paintPeer() {
+        const b = byId('ltPeerBubble'), t = byId('ltPeerThink');
+        if (!b) return;
+        const text = live && live.peerText ? live.peerText : '';
+        b.textContent = text || 'ждём, когда заговорит…';
+        b.classList.toggle('empty', !text);
+        if (t) t.hidden = !(live && text && Date.now() - (live.peerAt || 0) > IDLE);
     }
 
-    function clearBubble(side) {
-        const one = (s) => { const el = document.getElementById('ltBubble-' + s); if (el) el.remove(); };
-        if (side) return one(side);
-        one('peer'); one('me');
+    function paintMine() {
+        const b = byId('ltMeBubble'), t = byId('ltMeThink');
+        if (!b) return;
+        const text = live ? (live.shown || live.myText || '') : '';
+        b.textContent = text || (live && live.mic ? '…' : 'нажмите 🎤 и говорите');
+        b.classList.toggle('empty', !text);
+        if (t) t.hidden = !(live && live.mic && !text);
+    }
+
+    function paintMic() {
+        const btn = byId('ltMic');
+        if (!btn || !live) return;
+        btn.classList.toggle('on', !!live.mic);
+        btn.innerHTML = live.mic ? '<i class="fas fa-stop"></i>' : '<i class="fas fa-microphone"></i>';
+        const tip = byId('ltTip');
+        if (tip) tip.textContent = live.mic ? 'Говорите — собеседник видит текст' : 'Нажмите и говорите — текст появится у собеседника';
     }
 
     function paintBtn() {
-        const btn = document.getElementById('dmVoiceBtn');
+        const btn = byId('dmVoiceBtn');
         if (!btn) return;
-        const on = !!(sess && sess.active);
-        btn.classList.toggle('on', on);
-        btn.innerHTML = on ? '<i class="fas fa-stop"></i>' : '<i class="fas fa-microphone"></i>';
+        btn.classList.toggle('on', !!live || !!pending);
+        btn.title = live ? 'Онлайн-диалог открыт' : (pending ? 'Ждём подтверждения' : 'Онлайн-диалог (только друзьям)');
     }
 
-    function stop(silentStop) {
-        const cur = sess;
-        sess = null;
-        if (cur) {
-            try { cur.active = false; } catch (e) {}
-            try { cur.rec && cur.rec.stop(); } catch (e) {}
-            if (!silentStop && socket && socket.connected) socket.emit('lt-stop', { convId: cur.convId });
+    // «…думает» и досылка последней части фразы
+    function onTick() {
+        if (!live) return;
+        paintPeer();
+        paintMine();
+        if (live.pendingSend && Date.now() - (live.lastSend || 0) > 200) {
+            const t = live.pendingSend;
+            live.pendingSend = '';
+            sendPart(t);
         }
-        plate(false);
-        clearBubble('me');
+    }
+    function startTicker() { if (!ticker) ticker = setInterval(onTick, 400); }
+    function stopTicker() { if (ticker) { clearInterval(ticker); ticker = null; } }
+
+    function openLive(convId, peerName) {
+        cancelPending();
+        hideInvite();
+        overlay();
+        live = { convId, peerName: peerName || 'Собеседник', peerText: '', peerAt: 0, myText: '', shown: '', myAt: 0, mic: false, rec: null, restarts: 0, lastSend: 0, pendingSend: '' };
+        const n = byId('ltPeerName'), av = byId('ltPeerAv'), s = byId('ltScreen');
+        if (n) n.textContent = live.peerName;
+        if (av) {
+            av.textContent = (live.peerName || '?').trim().charAt(0).toUpperCase();
+            if (typeof dmColor === 'function') av.style.background = dmColor(live.peerName);
+        }
+        if (s) s.classList.add('open');
+        document.body.classList.add('lt-open');
+        paintPeer(); paintMine(); paintMic(); paintBtn();
+        startTicker();
+    }
+
+    function leave(tell) {
+        const cur = live;
+        live = null;
+        stopMic(true);
+        if (cur && tell && typeof socket !== 'undefined' && socket && socket.connected) socket.emit('lt-stop', { convId: cur.convId });
+        const s = byId('ltScreen');
+        if (s) s.classList.remove('open');
+        document.body.classList.remove('lt-open');
+        stopTicker();
         paintBtn();
     }
 
+
+    // ---------- микрофон и распознавание ----------
+    function sendPart(text) {
+        if (!live) return;
+        const now = Date.now();
+        if (now - (live.lastSend || 0) < 130) { live.pendingSend = tail(text); return; }
+        live.lastSend = now;
+        if (typeof socket !== 'undefined' && socket && socket.connected) socket.emit('lt-part', { convId: live.convId, text: tail(text) });
+    }
+
+    function startMic() {
+        if (!live) return;
+        if (!supported()) { showToast('На этом устройстве распознавание речи недоступно'); return; }
+        live.mic = true;
+        live.myText = '';
+        live.shown = '';
+        live.myAt = Date.now();
+        live.restarts = 0;
+        paintMic(); paintMine();
+        listen();
+    }
+
+    function stopMic(silent) {
+        const cur = live;
+        if (cur) {
+            cur.mic = false;
+            try { cur.rec && cur.rec.stop(); } catch (e) {}
+            cur.rec = null;
+            cur.myText = '';
+            cur.shown = '';
+            cur.pendingSend = '';
+        }
+        const t = byId('ltMeThink');
+        if (t) t.hidden = true;
+        paintMic();
+        if (cur && !silent) paintMine();
+    }
+
     function listen() {
-        const my = sess;
-        if (!my) return;
-        const rec = new SR();
+        const cur = live;
+        if (!cur || !cur.mic) return;
+        let rec;
+        try { rec = new SR(); } catch (e) { showToast('Микрофон недоступен'); stopMic(); return; }
+        cur.rec = rec;
         rec.lang = 'ru-RU';
         rec.interimResults = true;
         rec.continuous = true;
-        my.rec = rec;
+        const startedAt = Date.now();
 
         rec.onresult = (ev) => {
-            if (!sess || sess !== my || !my.active) return;
-            let interim = '';
+            if (live !== cur || !cur.mic) return;
+            let add = '', interim = '';
             for (let i = ev.resultIndex; i < ev.results.length; i++) {
                 const r = ev.results[i];
-                const text = String((r[0] && r[0].transcript) || '').trim();
-                if (!text) continue;
-                if (r.isFinal) {
-                    if (text) socketAsk('lt-final', { convId: my.convId, text }, () => {});
-                    my.finalDone = true;
-                }
-                else interim += (interim ? ' ' : '') + text;
+                const t = String((r[0] && r[0].transcript) || '').trim();
+                if (!t) continue;
+                if (r.isFinal) add += (add ? ' ' : '') + t;
+                else interim += (interim ? ' ' : '') + t;
             }
-            if (interim) {
-                bubble('me', interim);                 // своё облачко видно и мне
-                // частичную фразу шлём без ожидания ответа и не чаще ~6 раз в секунду
-                if (socket && socket.connected && Date.now() - (my.lastPart || 0) > 160) {
-                    my.lastPart = Date.now();
-                    socket.emit('lt-part', { convId: my.convId, text: interim });
-                }
-            } else if (my.finalDone) {
-                my.finalDone = false;
-                clearBubble('me');                     // фраза зафиксирована — облачко убираем
+            if (add) cur.myText = tail((cur.myText ? cur.myText + ' ' : '') + add);
+            const shown = tail(cur.myText + (interim ? (cur.myText ? ' ' : '') + interim : ''));
+            if (shown) {
+                cur.shown = shown;
+                cur.myAt = Date.now();
+                paintMine();
+                sendPart(shown);
             }
         };
         rec.onerror = (e) => {
             const code = e && e.error;
-            if (code === 'not-allowed' || code === 'service-not-allowed') { showToast('Разрешите доступ к микрофону'); stop(); return; }
-            if (code === 'network') { showToast('Распознавание недоступно: проверьте интернет'); stop(); return; }
+            if (code === 'not-allowed' || code === 'service-not-allowed') { showToast('Разрешите доступ к микрофону'); stopMic(); return; }
+            if (code === 'network') { showToast('Распознавание недоступно: проверьте интернет'); stopMic(); return; }
         };
-        // iPhone обрывает распознавание сам — продолжаем, пока человек не нажал «стоп» (но не бесконечно)
+        // Android и iPhone обрывают распознавание сами — продолжаем, пока человек не нажал «стоп»
         rec.onend = () => {
-            if (sess !== my || !my.active) return;
-            my.restarts = (my.restarts || 0) + 1;
-            if (my.restarts > 20) { showToast('Распознавание прервано — попробуйте ещё раз'); stop(); return; }
-            setTimeout(() => { if (sess === my && my.active) { try { rec.start(); } catch (e) {} } }, 250);
+            if (live !== cur || !cur.mic) return;
+            if (Date.now() - startedAt > 2000) cur.restarts = 0;   // нормальный цикл, а не сбой
+            cur.restarts = (cur.restarts || 0) + 1;
+            if (cur.restarts > 30) { showToast('Распознавание прервано — включите микрофон ещё раз'); stopMic(); return; }
+            setTimeout(() => { if (live === cur && cur.mic) { try { rec.start(); } catch (e) {} } }, 260);
         };
-        try { rec.start(); } catch (e) { showToast('Не удалось включить микрофон'); stop(); }
+        try { rec.start(); } catch (e) { showToast('Не удалось включить микрофон'); stopMic(); }
     }
 
-    function start(conv) {
-        if (!supported()) { showToast('На этом устройстве голосовой ввод недоступен'); return; }
-        if (!conv || !conv.friend) { showToast('Голосовой чат доступен только друзьям'); return; }
-        if (!getToken()) { showToast('Войдите, чтобы пользоваться голосовым вводом'); return; }
-        socketAsk('lt-start', { convId: conv.id }, (res) => {
-            if (!res || !res.ok) { showToast((res && res.message) || 'Не удалось начать голосовой ввод'); return; }
-            sess = { convId: conv.id, active: true, name: getAccount() && getAccount().name };
+
+    // ---------- приглашение ----------
+    function plate(on, text) {
+        const box = byId('group-screen');
+        const old = byId('ltPlate');
+        if (!on || !box) { if (old) old.remove(); return; }
+        let el = old;
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'ltPlate';
+            el.className = 'lt-plate';
+            box.insertBefore(el, byId('chatMessages'));
+        }
+        el.innerHTML = '<i class="fas fa-microphone-lines"></i><span>' + escapeHtml(text) + '</span>';
+    }
+
+    function cancelPending() {
+        if (!pending) return;
+        if (pending.timer) clearTimeout(pending.timer);
+        pending = null;
+        plate(false);
+        paintBtn();
+    }
+
+    function invitePeer(conv) {
+        if (!conv || !conv.friend) { showToast('Онлайн-диалог доступен только друзьям'); return; }
+        if (!getToken()) { showToast('Войдите, чтобы начать онлайн-диалог'); return; }
+        if (live) { showToast('Онлайн-диалог уже открыт'); return; }
+        if (pending) {                                     // повторный тап — отмена
+            if (typeof socket !== 'undefined' && socket && socket.connected) socket.emit('lt-cancel', { convId: pending.convId });
+            cancelPending();
+            showToast('Приглашение отменено');
+            return;
+        }
+        socketAsk('lt-invite', { convId: conv.id }, (res) => {
+            if (!res || !res.ok) { showToast((res && res.message) || 'Не удалось пригласить'); return; }
+            pending = {
+                convId: conv.id, name: conv.with || 'Собеседник',
+                timer: setTimeout(() => { if (pending) { cancelPending(); showToast('Собеседник не ответил'); } }, INVITE_TTL)
+            };
+            plate(true, 'Ждём, когда ' + (conv.with || 'собеседник') + ' подтвердит онлайн-диалог');
             paintBtn();
-            plate(true, 'Говорите — собеседник видит текст');
-            listen();
         });
     }
 
-    // кнопка в поле ввода (вызывается при открытии диалога)
+    function showInvite(d) {
+        hideInvite();
+        invite = { convId: d.convId, name: d.name || 'Собеседник' };
+        let box = byId('ltInvite');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'ltInvite';
+            box.className = 'lt-invite';
+            box.innerHTML = `
+                <div class="lt-invite-txt"><b id="ltInviteName"></b> хочет начать онлайн-диалог
+                    <small>текст не сохраняется, видите только вы двое</small></div>
+                <div class="lt-invite-btns">
+                    <button type="button" class="lt-yes" id="ltYes">Принять</button>
+                    <button type="button" class="lt-no" id="ltNo">Отклонить</button>
+                </div>`;
+            document.body.appendChild(box);
+            box.querySelector('#ltYes').onclick = acceptInvite;
+            box.querySelector('#ltNo').onclick = declineInvite;
+        }
+        const n = box.querySelector('#ltInviteName');
+        if (n) n.textContent = invite.name;
+        box.classList.add('open');
+        invite.timer = setTimeout(hideInvite, 45000);
+    }
+
+    function hideInvite() {
+        if (invite && invite.timer) clearTimeout(invite.timer);
+        invite = null;
+        const box = byId('ltInvite');
+        if (box) box.classList.remove('open');
+    }
+
+    function acceptInvite() {
+        const inv = invite;
+        hideInvite();
+        if (!inv) return;
+        socketAsk('lt-accept', { convId: inv.convId }, (res) => {
+            if (!res || !res.ok) { showToast((res && res.message) || 'Не удалось подключиться'); return; }
+            openLive(inv.convId, inv.name);
+        });
+    }
+
+    function declineInvite() {
+        const inv = invite;
+        hideInvite();
+        if (inv && typeof socket !== 'undefined' && socket && socket.connected) socket.emit('lt-decline', { convId: inv.convId });
+        showToast('Приглашение отклонено');
+    }
+
+
+    // события от собеседника и сервера
+    function onPeer(ev, d) {
+        if (!d) return;
+        const convId = d.convId;
+        if (ev === 'lt-invite') {
+            if (live) { if (typeof socket !== 'undefined' && socket && socket.connected) socket.emit('lt-decline', { convId }); return; }
+            showInvite(d);
+            return;
+        }
+        if (ev === 'lt-accept') {
+            if (pending && String(pending.convId) === String(convId)) { const name = pending.name; cancelPending(); openLive(convId, name); }
+            return;
+        }
+        if (ev === 'lt-decline') {
+            if (invite && String(invite.convId) === String(convId)) { hideInvite(); return; }
+            if (pending && String(pending.convId) === String(convId)) { cancelPending(); showToast('Собеседник отклонил онлайн-диалог'); }
+            return;
+        }
+        if (ev === 'lt-part') {
+            if (live && String(live.convId) === String(convId)) { live.peerText = tail(d.text); live.peerAt = Date.now(); paintPeer(); }
+            return;
+        }
+        if (ev === 'lt-stop') {
+            if (live && String(live.convId) === String(convId)) { leave(false); showToast('Собеседник вышел из онлайн-диалога'); }
+        }
+    }
+
+    // кнопка 🎤 в поле ввода (вызывается при открытии диалога)
     window.liveVoiceInit = function (conv) {
-        stop(true);                       // закрыли/сменили диалог — прежняя сессия гаснет
-        clearBubble(); plate(false);
-        const btn = document.getElementById('dmVoiceBtn');
+        const btn = byId('dmVoiceBtn');
         if (!btn) return;
-        if (!supported()) { btn.classList.add('off'); btn.title = 'На этом устройстве голосовой ввод недоступен'; return; }
+        paintBtn();
+        if (!supported()) { btn.classList.add('off'); btn.title = 'На этом устройстве распознавание речи недоступно'; return; }
         btn.classList.remove('off');
         let busy = false;
         btn.onclick = () => {
-            if (busy) return;             // защита от двойного тапа
+            if (busy) return;                 // защита от двойного тапа
             busy = true; setTimeout(() => { busy = false; }, 400);
-            if (sess && sess.active) stop(); else start(conv);
+            invitePeer(conv);
         };
     };
-
-    // события от собеседника
-    function onPeer(ev, data) {
-        if (!data || !currentDm || String(currentDm.convId) !== String(data.convId)) return;
-        if (ev === 'lt-start') { plate(true, (data.name || 'Собеседник') + ' говорит…'); return; }
-        if (ev === 'lt-part') { bubble('peer', data.text || ''); return; }
-        if (ev === 'lt-final') { clearBubble('peer'); return; }
-        if (ev === 'lt-stop') { clearBubble('peer'); if (!sess || !sess.active) plate(false); else plate(true, 'Говорите — собеседник видит текст'); }
-    }
     window.liveVoiceOnPeer = onPeer;
 
-    // собеседник прислал готовую фразу (обычное сообщение) — убираем «живое» облачко
-    window.liveVoiceClear = function (convId) {
-        if (!convId || (currentDm && String(currentDm.convId) === String(convId))) clearBubble('peer');
-    };
+    // обычное сообщение пришло — живой текст уже не нужен
+    window.liveVoiceClear = function () {};
 
-    // при обрыве связи — гасим микрофон, чтобы не копить попытки
-    try { if (typeof socket !== 'undefined' && socket && socket.on) socket.on('disconnect', () => stop(true)); } catch (e) {}
+    try { if (typeof socket !== 'undefined' && socket && socket.on) socket.on('disconnect', () => { if (live) { leave(false); showToast('Связь потеряна — онлайн-диалог закрыт'); } }); } catch (e) {}
 
-    // при выходе из диалога — гасим микрофон и подсказки
-    const _closeDm = window.closeDmChat;
+    // вышли из диалога — отправленное приглашение гаснет (окно онлайн-диалога закрывает сам пользователь)
     if (typeof closeDmChat === 'function') {
-        closeDmChat = function () { stop(true); clearBubble(); plate(false); return _closeDm.apply(this, arguments); };
+        const _closeDm = closeDmChat;
+        closeDmChat = function () {
+            if (pending) { if (typeof socket !== 'undefined' && socket && socket.connected) socket.emit('lt-cancel', { convId: pending.convId }); cancelPending(); }
+            plate(false);
+            return _closeDm.apply(this, arguments);
+        };
     }
 })();

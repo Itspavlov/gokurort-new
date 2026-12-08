@@ -388,8 +388,8 @@ function connectSocket() {
         if (typeof onDmMessage === 'function') onDmMessage(m);
     });
     socket.on('dm-reaction', (d) => { if (typeof onDmReaction === 'function') onDmReaction(d); });
-// голосовой ввод в диалоге: собеседник видит текст по мере речи
-['lt-start', 'lt-part', 'lt-final', 'lt-stop'].forEach((ev) => {
+// онлайн-диалог: приглашение, подтверждение, поток текста, завершение
+['lt-invite', 'lt-accept', 'lt-decline', 'lt-part', 'lt-stop', 'lt-start', 'lt-final'].forEach((ev) => {
     socket.on(ev, (d) => { if (typeof liveVoiceOnPeer === 'function') liveVoiceOnPeer(ev, d); });
 });
     socket.on('dm-read', (d) => { if (typeof onDmRead === 'function') onDmRead(d); });

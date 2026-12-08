@@ -278,7 +278,7 @@ function openDmChat(conv, prefill, messages) {
             </div>
         </div>
         <div class="chat-input-wrapper">
-            ${conv.friend ? '<button type="button" class="chat-voice-btn" id="dmVoiceBtn" aria-label="Голосом в текст" title="Голосом в текст"><i class="fas fa-microphone"></i></button>' : ''}
+            ${conv.friend ? '<button type="button" class="chat-voice-btn" id="dmVoiceBtn" aria-label="Онлайн-диалог" title="Онлайн-диалог (только друзьям)"><i class="fas fa-microphone"></i></button>' : ''}
             <input type="text" class="chat-input" id="chatInput" maxlength="1000" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendDm();}">
             <button class="chat-send-btn" onclick="sendDm()"><i class="fas fa-paper-plane"></i></button>
         </div>`;
