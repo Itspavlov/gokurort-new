@@ -50,7 +50,7 @@
         if (cur) {
             try { cur.active = false; } catch (e) {}
             try { cur.rec && cur.rec.stop(); } catch (e) {}
-            if (!silentStop) socketAsk('lt-stop', { convId: cur.convId }, () => {});
+            if (!silentStop && socket && socket.connected) socket.emit('lt-stop', { convId: cur.convId });
         }
         plate(false);
         if (!recv) clearBubble();
@@ -76,14 +76,24 @@
                 if (r.isFinal) { if (text) socketAsk('lt-final', { convId: my.convId, text }, () => {}); }
                 else interim += (interim ? ' ' : '') + text;
             }
-            if (interim) socketAsk('lt-part', { convId: my.convId, text: interim }, () => {});
+            // частичную фразу шлём без ожидания ответа и не чаще ~6 раз в секунду
+            if (interim && socket && socket.connected && Date.now() - (my.lastPart || 0) > 160) {
+                my.lastPart = Date.now();
+                socket.emit('lt-part', { convId: my.convId, text: interim });
+            }
         };
         rec.onerror = (e) => {
             const code = e && e.error;
-            if (code === 'not-allowed' || code === 'service-not-allowed') { showToast('Разрешите доступ к микрофону'); stop(); }
+            if (code === 'not-allowed' || code === 'service-not-allowed') { showToast('Разрешите доступ к микрофону'); stop(); return; }
+            if (code === 'network') { showToast('Распознавание недоступно: проверьте интернет'); stop(); return; }
         };
-        // iPhone обрывает распознавание сам — продолжаем, пока человек не нажал «стоп»
-        rec.onend = () => { if (sess === my && my.active) { try { rec.start(); } catch (e) {} } };
+        // iPhone обрывает распознавание сам — продолжаем, пока человек не нажал «стоп» (но не бесконечно)
+        rec.onend = () => {
+            if (sess !== my || !my.active) return;
+            my.restarts = (my.restarts || 0) + 1;
+            if (my.restarts > 20) { showToast('Распознавание прервано — попробуйте ещё раз'); stop(); return; }
+            setTimeout(() => { if (sess === my && my.active) { try { rec.start(); } catch (e) {} } }, 250);
+        };
         try { rec.start(); } catch (e) { showToast('Не удалось включить микрофон'); stop(); }
     }
 
@@ -125,6 +135,9 @@
         if (ev === 'lt-stop') { clearBubble(); if (!sess || !sess.active) plate(false); else plate(true, 'Говорите — собеседник видит текст'); }
     }
     window.liveVoiceOnPeer = onPeer;
+
+    // при обрыве связи — гасим микрофон, чтобы не копить попытки
+    try { if (typeof socket !== 'undefined' && socket && socket.on) socket.on('disconnect', () => stop(true)); } catch (e) {}
 
     // при выходе из диалога — гасим микрофон и подсказки
     const _closeDm = window.closeDmChat;
