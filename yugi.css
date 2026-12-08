@@ -2944,6 +2944,8 @@ html.on-home-top { background-color: var(--hero-top); }
 @keyframes ltPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(229, 72, 77, .45); } 50% { box-shadow: 0 0 0 8px rgba(229, 72, 77, 0); } }
 .lt-plate { flex: none; display: flex; align-items: center; gap: 8px; margin: 6px 12px 0; padding: 8px 12px; border-radius: 12px; background: rgba(229, 72, 77, .14); border: 1px solid rgba(229, 72, 77, .35); font-size: 12.5px; color: var(--text); }
 .lt-plate i { color: #FF8A5C; }
-.live-bubble { align-self: flex-start; max-width: 82%; margin: 4px 0 8px; padding: 9px 12px; border-radius: 14px; background: var(--glass-strong, rgba(255,255,255,.1)); border: 1px dashed rgba(255,255,255,.3); color: var(--text); font-size: 13.5px; display: flex; gap: 8px; align-items: flex-start; }
+.live-bubble { align-self: flex-start; max-width: 84%; margin: 8px 12px; padding: 11px 14px; border-radius: 14px; background: var(--glass-strong, rgba(255,255,255,.1)); border: 1px dashed rgba(255,255,255,.3); color: var(--text); font-size: 13.5px; display: flex; gap: 8px; align-items: flex-start; }
 .live-bubble .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #E5484D; margin-top: 5px; animation: ltPulse 1.2s infinite; flex: none; }
-.live-bubble .live-text { white-space: pre-wrap; word-break: break-word; }
+.live-bubble .live-text { white-space: pre-wrap; word-break: break-word; line-height: 1.4; }
+.live-bubble.mine { align-self: flex-end; background: rgba(255, 179, 92, .18); border-color: rgba(255, 179, 92, .45); }
+.live-bubble.mine .live-dot { background: #FFA23E; }

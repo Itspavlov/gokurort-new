@@ -8,7 +8,7 @@
 (function () {
     const SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
     let sess = null;          // { convId, rec, active, recvName }
-    let recv = null;          // живой пузырь собеседника
+    // (облачка живут в DOM: ltBubble-peer и ltBubble-me)
 
     const supported = () => !!SR;
 
@@ -21,20 +21,27 @@
         el.innerHTML = '<i class="fas fa-microphone-lines"></i><span>' + escapeHtml(text) + '</span>';
     }
 
-    function bubble(text) {
+    // «живые» облачка: у собеседника (слева) и у автора речи (справа)
+    function bubble(side, text) {
         const box = document.getElementById('chatMessages');
         if (!box) return;
-        if (!recv) {
-            recv = document.createElement('div');
-            recv.className = 'live-bubble';
-            recv.innerHTML = '<span class="live-dot"></span><span class="live-text"></span>';
-            box.appendChild(recv);
+        let el = document.getElementById('ltBubble-' + side);
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'ltBubble-' + side;
+            el.className = 'live-bubble' + (side === 'me' ? ' mine' : '');
+            el.innerHTML = '<span class="live-dot"></span><span class="live-text"></span>';
+            box.appendChild(el);
         }
-        recv.querySelector('.live-text').textContent = text || '…';
+        el.querySelector('.live-text').textContent = text || '…';
         box.scrollTop = box.scrollHeight;
     }
 
-    function clearBubble() { if (recv) { recv.remove(); recv = null; } }
+    function clearBubble(side) {
+        const one = (s) => { const el = document.getElementById('ltBubble-' + s); if (el) el.remove(); };
+        if (side) return one(side);
+        one('peer'); one('me');
+    }
 
     function paintBtn() {
         const btn = document.getElementById('dmVoiceBtn');
@@ -53,7 +60,7 @@
             if (!silentStop && socket && socket.connected) socket.emit('lt-stop', { convId: cur.convId });
         }
         plate(false);
-        if (!recv) clearBubble();
+        clearBubble('me');
         paintBtn();
     }
 
@@ -73,13 +80,22 @@
                 const r = ev.results[i];
                 const text = String((r[0] && r[0].transcript) || '').trim();
                 if (!text) continue;
-                if (r.isFinal) { if (text) socketAsk('lt-final', { convId: my.convId, text }, () => {}); }
+                if (r.isFinal) {
+                    if (text) socketAsk('lt-final', { convId: my.convId, text }, () => {});
+                    my.finalDone = true;
+                }
                 else interim += (interim ? ' ' : '') + text;
             }
-            // частичную фразу шлём без ожидания ответа и не чаще ~6 раз в секунду
-            if (interim && socket && socket.connected && Date.now() - (my.lastPart || 0) > 160) {
-                my.lastPart = Date.now();
-                socket.emit('lt-part', { convId: my.convId, text: interim });
+            if (interim) {
+                bubble('me', interim);                 // своё облачко видно и мне
+                // частичную фразу шлём без ожидания ответа и не чаще ~6 раз в секунду
+                if (socket && socket.connected && Date.now() - (my.lastPart || 0) > 160) {
+                    my.lastPart = Date.now();
+                    socket.emit('lt-part', { convId: my.convId, text: interim });
+                }
+            } else if (my.finalDone) {
+                my.finalDone = false;
+                clearBubble('me');                     // фраза зафиксирована — облачко убираем
             }
         };
         rec.onerror = (e) => {
@@ -130,11 +146,16 @@
     function onPeer(ev, data) {
         if (!data || !currentDm || String(currentDm.convId) !== String(data.convId)) return;
         if (ev === 'lt-start') { plate(true, (data.name || 'Собеседник') + ' говорит…'); return; }
-        if (ev === 'lt-part') { bubble(data.text || ''); return; }
-        if (ev === 'lt-final') { clearBubble(); return; }
-        if (ev === 'lt-stop') { clearBubble(); if (!sess || !sess.active) plate(false); else plate(true, 'Говорите — собеседник видит текст'); }
+        if (ev === 'lt-part') { bubble('peer', data.text || ''); return; }
+        if (ev === 'lt-final') { clearBubble('peer'); return; }
+        if (ev === 'lt-stop') { clearBubble('peer'); if (!sess || !sess.active) plate(false); else plate(true, 'Говорите — собеседник видит текст'); }
     }
     window.liveVoiceOnPeer = onPeer;
+
+    // собеседник прислал готовую фразу (обычное сообщение) — убираем «живое» облачко
+    window.liveVoiceClear = function (convId) {
+        if (!convId || (currentDm && String(currentDm.convId) === String(convId))) clearBubble('peer');
+    };
 
     // при обрыве связи — гасим микрофон, чтобы не копить попытки
     try { if (typeof socket !== 'undefined' && socket && socket.on) socket.on('disconnect', () => stop(true)); } catch (e) {}

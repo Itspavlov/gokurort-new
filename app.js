@@ -383,7 +383,10 @@ function connectSocket() {
         if (typeof handleServerHello === 'function') handleServerHello(info);
     });
 
-    socket.on('dm-message', (m) => { if (typeof onDmMessage === 'function') onDmMessage(m); });
+    socket.on('dm-message', (m) => {
+        if (typeof liveVoiceClear === 'function' && m && m.convId) liveVoiceClear(m.convId);   // фраза пришла — «живое» облачко убираем
+        if (typeof onDmMessage === 'function') onDmMessage(m);
+    });
     socket.on('dm-reaction', (d) => { if (typeof onDmReaction === 'function') onDmReaction(d); });
 // голосовой ввод в диалоге: собеседник видит текст по мере речи
 ['lt-start', 'lt-part', 'lt-final', 'lt-stop'].forEach((ev) => {
