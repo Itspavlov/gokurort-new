@@ -333,7 +333,7 @@ function sendDm() {
     const input = document.getElementById('chatInput');
     const text = input.value.trim();
     if (!text) return;
-    if (!socket || !socket.connected) { showToast('Сервер недоступен. Проверьте интернет.'); return; }
+    if (!socket || !socket.connected) { socketDown(); return; }
     const convId = currentDm.convId;
     input.value = '';
     const clientId = newClientId();
@@ -542,7 +542,7 @@ function sendGroupMessage() {
     const input = document.getElementById('chatInput');
     const text = input.value.trim();
     if (!text) return;
-    if (!socket || !socket.connected) { showToast('Сервер недоступен. Проверьте интернет.'); return; }
+    if (!socket || !socket.connected) { socketDown(); return; }
     const payload = { groupId: currentGroup.id, text, clientId: newClientId() };
     if (replyDraft && !String(replyDraft.id).startsWith('ad_')) payload.replyTo = replyDraft.id;
     input.value = '';
@@ -983,7 +983,7 @@ function paintAdChips(adId) {
 function toggleReaction(id, emoji) {
     id = String(id);
     if (serverProtocol < 2) { showToast('Реакции заработают после обновления сервера'); return; }
-    if (!socket || !socket.connected) { showToast('Сервер недоступен'); return; }
+    if (!socket || !socket.connected) { socketDown(); return; }
 
     if (id.startsWith('ad_')) {                       // реакция на объявление
         const adId = id.slice(3);

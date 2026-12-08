@@ -64,6 +64,15 @@ function shareLink(path) {
 const PHONE_LOCKED_HREF = 'tel:';
 let socket = null;
 let currentRoom = null;
+// переподключение: когда последний раз рвались и когда последний раз пробовали сами
+let connectErrorAt = 0;
+let lastConnectTry = 0;
+
+// Сокет отключён: даём ему шанс подключиться и честно говорим, что происходит
+function socketDown(message) {
+    if (socket) { lastConnectTry = Date.now(); try { socket.connect(); } catch (e) {} }
+    showToast(message || 'Нет связи с сервером. Переподключаемся…');
+}
 // 2 — сервер умеет подтверждения (ack) и идентификаторы; 1 — старый сервер
 let serverProtocol = 1;
 
@@ -116,7 +125,7 @@ function newClientId() {
 
 // Отправка с подтверждением. Против старого сервера работает как раньше.
 function emitMessage(payload, onDone) {
-    if (!socket || !socket.connected) { showToast('Сервер недоступен. Проверьте интернет.'); return; }
+    if (!socket || !socket.connected) { socketDown(); return; }
     if (serverProtocol < 2) {
         socket.emit('send-message', payload);
         if (onDone) onDone(true);
@@ -374,8 +383,11 @@ function connectSocket() {
         auth: (cb) => cb({ token: (typeof getToken === 'function' ? getToken() : '') }),
         transports: ['websocket', 'polling'],
         reconnection: true,
-        reconnectionAttempts: 10,
-        reconnectionDelay: 2000
+        reconnectionAttempts: Infinity,   // связь может вернуться позже — не сдаёмся навсегда
+        reconnectionDelay: 1500,
+        reconnectionDelayMax: 8000,
+        randomizationFactor: 0.4,
+        timeout: 12000
     });
 
     socket.on('server-hello', (info) => {
@@ -415,15 +427,34 @@ function connectSocket() {
         if (currentRoom) socket.emit('join-room', currentRoom);
     });
 
-    socket.on('disconnect', () => {
-        console.log('🔴 Отключено от сервера');
+    socket.on('disconnect', (reason) => {
+        console.log('🔴 Отключено от сервера', reason || '');
         setChatStatus('отключено');
+        // сервер сам закрыл соединение (перезапуск, обновление) — сами инициируем повтор
+        if (reason === 'io server disconnect') setTimeout(() => { try { socket.connect(); } catch (e) {} }, 1200);
     });
 
     socket.on('connect_error', (err) => {
         console.error('Ошибка подключения:', err);
         setChatStatus('ошибка подключения');
+        if (Date.now() - (connectErrorAt || 0) > 20000) {
+            connectErrorAt = Date.now();
+            showToast('Нет связи с сервером. Переподключаемся…');
+        }
     });
+
+    // Сторож связи: интернет вернулся, вкладку снова открыли, телефон вышел из сна —
+    // пробуем подключиться сами, не дожидаясь действий человека.
+    const reconnectNow = () => {
+        if (!socket || socket.connected) return;
+        if (Date.now() - lastConnectTry < 2500) return;
+        lastConnectTry = Date.now();
+        try { socket.connect(); } catch (e) {}
+    };
+    window.addEventListener('online', reconnectNow);
+    window.addEventListener('focus', reconnectNow);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reconnectNow(); });
+    setInterval(reconnectNow, 12000);
 
     socket.on('new-message', (message) => {
         if (!message || typeof message !== 'object') return;
@@ -901,7 +932,7 @@ function sendMessage() {
 
         input.focus(); // клавиатура остаётся открытой — можно писать подряд
     } else {
-        showToast('Сервер недоступен. Проверьте интернет.');
+        socketDown();
     }
 }
 
@@ -945,7 +976,7 @@ async function handleImageSelect(event) {
         showToast('Картинка слишком большая');
         return;
     }
-    if (!socket || !socket.connected) { showToast('Сервер недоступен'); return; }
+    if (!socket || !socket.connected) { socketDown(); return; }
 
     try {
         // Сжимаем до 1280 px — сервер принимает не более 1,5 МБ
