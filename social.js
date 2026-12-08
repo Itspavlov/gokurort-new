@@ -278,12 +278,14 @@ function openDmChat(conv, prefill, messages) {
             </div>
         </div>
         <div class="chat-input-wrapper">
+            ${conv.friend ? '<button type="button" class="chat-voice-btn" id="dmVoiceBtn" aria-label="Голосом в текст" title="Голосом в текст"><i class="fas fa-microphone"></i></button>' : ''}
             <input type="text" class="chat-input" id="chatInput" maxlength="1000" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendDm();}">
             <button class="chat-send-btn" onclick="sendDm()"><i class="fas fa-paper-plane"></i></button>
         </div>`;
     screen.style.display = 'flex';
     screen.classList.add('dm-open');   // личный диалог всегда поверх карточки и карты
     if (prefill) document.getElementById('chatInput').value = prefill;
+    if (typeof liveVoiceInit === 'function') liveVoiceInit(conv);   // кнопка «голосом в текст» (только друзьям)
 
     const paint = (list) => {
         const box = document.getElementById('chatMessages');

@@ -385,6 +385,10 @@ function connectSocket() {
 
     socket.on('dm-message', (m) => { if (typeof onDmMessage === 'function') onDmMessage(m); });
     socket.on('dm-reaction', (d) => { if (typeof onDmReaction === 'function') onDmReaction(d); });
+// голосовой ввод в диалоге: собеседник видит текст по мере речи
+['lt-start', 'lt-part', 'lt-final', 'lt-stop'].forEach((ev) => {
+    socket.on(ev, (d) => { if (typeof liveVoiceOnPeer === 'function') liveVoiceOnPeer(ev, d); });
+});
     socket.on('dm-read', (d) => { if (typeof onDmRead === 'function') onDmRead(d); });
     socket.on('notify', (p) => { if (typeof onNotify === 'function') onNotify(p); });
     socket.on('avatar-changed', (d) => { if (typeof avChanged === 'function') avChanged(d); });
